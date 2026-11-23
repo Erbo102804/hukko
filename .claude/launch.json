@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "reelpilot-web",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": ["-c", "cd src && REELPILOT_DATA=\"$HOME/.reelpilot-dev\" reelpilot/.venv/bin/python -m reelpilot.web"],
+      "port": 8000
+    }
+  ]
+}

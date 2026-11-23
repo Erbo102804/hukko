@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelPilot — монтаж Reels без монтажёра</title>
+<meta name="description" content="Загрузите снятое видео — получите готовый Reels, TikTok или Shorts: без пауз, с субтитрами и цепляющим хуком.">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="landing">
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="/" aria-label="ReelPilot"><span class="logo-mark" aria-hidden="true">▶</span>Reel<b>Pilot</b></a>
+    <nav aria-label="Навигация"><a href="#workflow">Как работает</a><a href="#pricing">Тарифы</a></nav>
+    <a class="btn" href="/app">Войти <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main>
+    <section class="hero" aria-label="Автомонтаж видео">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> АВТОМОНТАЖ ВЕРТИКАЛЬНЫХ ВИДЕО</p>
+        <h1>Ты снимаешь.<br><em>Мы монтируем.</em></h1>
+        <p class="hero-note">Загрузи своё видео. ReelPilot уберёт паузы, добавит субтитры и подготовит ролик для Reels, TikTok и Shorts.</p>
+        <a class="btn primary hero-cta" href="/app">Смонтировать ролик <span aria-hidden="true">↗</span></a>
+        <p class="trial">3 ролика в месяц бесплатно · без карты</p>
+      </div>
+
+      <figure class="motion-stage" id="motion-stage" aria-label="Демонстрация монтажа с вертикальным кадром и субтитрами">
+        <div class="stage-head"><span><i></i> ПРЕВЬЮ МОНТАЖА</span><button type="button" class="motion-toggle" aria-pressed="false" aria-label="Приостановить анимацию">Ⅱ</button></div>
+        <div class="stage-screen" aria-hidden="true">
+          <div class="frame-ghost"></div>
+          <div class="edit-frame">
+            <span class="frame-format">9:16</span>
+            <div class="demo-caption">СНИМАЙ <b>СМЕЛЕЕ</b></div>
+          </div>
+          <span class="edit-tag">✦ СУБТИТРЫ</span>
+          <span class="cut-tag">✂ ПАУЗЫ УБРАНЫ</span>
+        </div>
+        <div class="timeline" aria-hidden="true">
+          <div class="track-label"><span>00:00</span><span>00:08</span><span>00:16</span></div>
+          <div class="track-clips"><i></i><i></i><i></i><i></i></div>
+          <div class="track-audio"></div>
+          <div class="playhead"></div>
+        </div>
+      </figure>
+    </section>
+
+    <div class="destinations" aria-label="Площадки публикации">
+      <span>Instagram Reels</span><span>TikTok</span><span>YouTube Shorts</span>
+    </div>
+
+    <section id="workflow">
+      <h2>От исходника до поста</h2>
+      <div class="steps">
+        <article class="card"><span class="step-symbol" aria-hidden="true">↥</span><h3>Загрузи видео</h3><p class="muted">Выбери файл с телефона или камеры.</p></article>
+        <article class="card"><span class="step-symbol" aria-hidden="true">✂</span><h3>Проверь монтаж</h3><p class="muted">Посмотри, как склеились фразы и легли субтитры в кадре 9:16.</p></article>
+        <article class="card"><span class="step-symbol" aria-hidden="true">↗</span><h3>Выбери площадку</h3><p class="muted">Скачай ролик или отправь его в подключённую соцсеть.</p></article>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <h2>Тарифы</h2>
+      <div class="plans" id="plans"></div>
+    </section>
+  </main>
+  <footer>© ReelPilot</footer>
+</div>
+<script>
+const stage = document.getElementById("motion-stage");
+const motion = stage.querySelector(".motion-toggle");
+motion.addEventListener("click", () => {
+  const paused = stage.classList.toggle("paused");
+  motion.ariaPressed = String(paused);
+  motion.ariaLabel = paused ? "Продолжить анимацию" : "Приостановить анимацию";
+  motion.textContent = paused ? "▶" : "Ⅱ";
+});
+const perks = {
+  free: ["Монтаж без пауз", "Субтитры", "Формат 9:16"],
+  creator: ["Всё из «Старт»", "ИИ-хук и подпись", "Хэштеги"],
+  pro: ["Всё из «Креатор»", "Увеличенный лимит монтажа"],
+};
+fetch("/api/plans").then(r => r.json()).then(plans => {
+  document.getElementById("plans").innerHTML = plans.map(p => `
+    <div class="card plan ${p.id === "creator" ? "best" : ""}">
+      <h3>${p.name}</h3>
+      <div class="price">$${p.price_usd}<small> / мес</small></div>
+      <p class="muted">${p.videos_per_month} видео в месяц</p>
+      <ul>${(perks[p.id] || []).map(x => `<li>${x}</li>`).join("")}</ul>
+      <a class="btn ${p.id === "creator" ? "primary" : ""}" href="/app">${p.price_usd ? "Выбрать" : "Начать"}</a>
+    </div>`).join("");
+}).catch(() => { document.getElementById("plans").textContent = "Не удалось загрузить тарифы. Обнови страницу, чтобы повторить."; });
+</script>
+</body>
+</html>

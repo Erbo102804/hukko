@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelPilot — кабинет</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="workspace">
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">▶</span>Reel<b>Pilot</b></a>
+    <div class="row" id="account" hidden>
+      <span class="usage" id="usage"></span>
+      <a class="btn primary" id="upgrade" hidden>Повысить тариф</a>
+      <button class="btn" id="logout">Выйти</button>
+    </div>
+  </header>
+
+  <div class="auth card" id="auth" hidden>
+    <h1>Твоя монтажная</h1>
+    <div class="tabs">
+      <button class="btn on" data-mode="signup">Регистрация</button>
+      <button class="btn" data-mode="login">Вход</button>
+    </div>
+    <form id="authForm">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password">Пароль</label>
+      <input id="password" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="err" id="authErr" role="alert"></div>
+      <button class="btn primary" style="width:100%" id="authBtn">Создать аккаунт</button>
+    </form>
+  </div>
+
+  <main id="main" hidden>
+    <div class="workspace-intro"><h1>Твоя монтажная</h1><p class="muted">Загрузи исходник и посмотри готовый ролик.</p></div>
+    <details class="trend-panel card" id="trends">
+      <summary>Зарубежные тренды <span>Идеи для роликов</span></summary>
+      <div class="row trend-tools">
+        <label>Страна<select id="trend-region">
+          <option value="US">США</option><option value="GB">Великобритания</option>
+          <option value="DE">Германия</option><option value="JP">Япония</option>
+        </select></label>
+        <label>Сортировка<select id="trend-order">
+          <option value="started">Сначала новые</option><option value="volume">По числу запросов</option>
+        </select></label>
+        <button class="btn" type="button" id="trend-refresh">Обновить</button>
+      </div>
+      <p class="muted">Поисковые тренды Google за 24 часа. Объём запросов приблизительный.</p>
+      <p id="trend-status" role="status"></p>
+      <div id="trend-list"></div>
+    </details>
+    <div class="card upload-card">
+      <fieldset class="style-picker">
+        <legend>Стиль монтажа</legend>
+        <div class="style-options">
+          <div class="style-card">
+            <video class="style-sample" poster="/static/demo-classic.webp" src="/static/demo-classic.mp4" muted playsinline preload="none" aria-hidden="true"></video>
+            <div class="style-copy">
+              <label class="style-choice"><input type="radio" name="edit_style" value="classic" checked>
+                <strong>Классика</strong><small>До трёх слов в кадре, жёлтая подсветка и короткие паузы.</small>
+              </label>
+              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Классика" aria-pressed="false">▶ Пример</button>
+            </div>
+          </div>
+          <div class="style-card">
+            <video class="style-sample" poster="/static/demo-pulse.webp" src="/static/demo-pulse.mp4" muted playsinline preload="none" aria-hidden="true"></video>
+            <div class="style-copy">
+              <label class="style-choice"><input type="radio" name="edit_style" value="pulse">
+                <strong>Пульс</strong><small>По одному крупному слову. Лаймовый акцент и быстрые склейки.</small>
+              </label>
+              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Пульс" aria-pressed="false">▶ Пример</button>
+            </div>
+          </div>
+          <div class="style-card">
+            <video class="style-sample" poster="/static/demo-story.webp" src="/static/demo-story.mp4" muted playsinline preload="none" aria-hidden="true"></video>
+            <div class="style-copy">
+              <label class="style-choice"><input type="radio" name="edit_style" value="story">
+                <strong>Рассказ</strong><small>Белые субтитры фразами. Больше воздуха между репликами, без тизера в начале.</small>
+              </label>
+              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Рассказ" aria-pressed="false">▶ Пример</button>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
+        <span class="upload-glyph" aria-hidden="true">↥</span>
+        <strong>Перетащите видео сюда</strong>
+        <span class="muted">или нажмите, чтобы выбрать файл (MP4, MOV, MKV, WebM)</span>
+        <input type="file" id="file" accept="video/*" hidden>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <label for="lang" style="margin:0">Язык речи</label>
+        <select id="lang" style="width:auto">
+          <option value="">Определить автоматически</option>
+          <option value="ru">Русский</option><option value="en">English</option>
+          <option value="ky">Кыргызча</option><option value="kk">Қазақша</option>
+          <option value="uz">O‘zbek</option><option value="uk">Українська</option>
+        </select>
+      </div>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <div class="err" id="upErr" role="status"></div>
+    </div>
+    <h2 class="library-title">Мои ролики</h2>
+    <div class="jobs" id="jobs"></div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+<script src="/static/trends.js"></script>
+</body>
+</html>

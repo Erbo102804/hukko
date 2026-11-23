@@ -1,0 +1,52 @@
+"""Run the web cabinet: python -m reelpilot.web  ->  http://localhost:8000"""
+from __future__ import annotations
+
+import logging
+import os
+
+import uvicorn
+
+from reelpilot.engine.hook import ClaudeHookPicker
+from reelpilot.engine.transcribe import WhisperTranscriber
+
+from .app import create_app
+from .config import Settings
+from .instagram import Instagram
+from .tiktok import TikTok
+from .youtube import YouTube
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs may carry tokens
+    settings = Settings.from_env()
+    picker = None
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        picker = ClaudeHookPicker()
+    else:
+        logging.warning("ANTHROPIC_API_KEY не задан — монтаж без хука и подписи")
+    platforms = []
+    if settings.google_client_id and settings.google_client_secret:
+        platforms.append(YouTube(settings.google_client_id, settings.google_client_secret,
+                                 settings.redirect_uri("youtube")))
+    else:
+        logging.warning("GOOGLE_CLIENT_ID/SECRET не заданы — публикация в YouTube выключена")
+    if settings.instagram_app_id and settings.instagram_app_secret:
+        platforms.append(Instagram(settings.instagram_app_id, settings.instagram_app_secret,
+                                   settings.redirect_uri("instagram"),
+                                   api_version=settings.instagram_api_version))
+    else:
+        logging.warning("INSTAGRAM_APP_ID/SECRET не заданы — публикация в Instagram выключена")
+    tiktok_key = os.environ.get("TIKTOK_CLIENT_KEY")
+    tiktok_secret = os.environ.get("TIKTOK_CLIENT_SECRET")
+    if tiktok_key and tiktok_secret and settings.public_url.startswith("https://"):
+        platforms.append(TikTok(tiktok_key, tiktok_secret, settings.redirect_uri("tiktok"),
+                                settings.public_url, os.environ.get("TIKTOK_AUDITED") == "1"))
+    app = create_app(settings, WhisperTranscriber(os.environ.get("WHISPER_MODEL", "small")), picker,
+                     platforms=platforms)
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)),
+                access_log=not any(platform.key == "tiktok" for platform in platforms))
+
+
+if __name__ == "__main__":
+    main()
