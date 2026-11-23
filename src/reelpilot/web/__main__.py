@@ -6,6 +6,7 @@ import os
 
 import uvicorn
 
+from reelpilot.engine.director import ClaudeDirector
 from reelpilot.engine.hook import ClaudeHookPicker
 from reelpilot.engine.transcribe import WhisperTranscriber
 
@@ -20,11 +21,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs may carry tokens
     settings = Settings.from_env()
-    picker = None
+    picker = director = None
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
-        picker = ClaudeHookPicker()
+        picker, director = ClaudeHookPicker(), ClaudeDirector()
     else:
-        logging.warning("ANTHROPIC_API_KEY не задан — монтаж без хука и подписи")
+        logging.warning("ANTHROPIC_API_KEY не задан — без хука и подписи, режиссёр работает в базовом режиме")
     platforms = []
     if settings.google_client_id and settings.google_client_secret:
         platforms.append(YouTube(settings.google_client_id, settings.google_client_secret,
@@ -43,7 +44,7 @@ def main() -> None:
         platforms.append(TikTok(tiktok_key, tiktok_secret, settings.redirect_uri("tiktok"),
                                 settings.public_url, os.environ.get("TIKTOK_AUDITED") == "1"))
     app = create_app(settings, WhisperTranscriber(os.environ.get("WHISPER_MODEL", "small")), picker,
-                     platforms=platforms)
+                     platforms=platforms, director=director)
     uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)),
                 access_log=not any(platform.key == "tiktok" for platform in platforms))
 

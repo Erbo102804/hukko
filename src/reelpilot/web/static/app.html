@@ -52,36 +52,8 @@
     </details>
     <div class="card upload-card">
       <fieldset class="style-picker">
-        <legend>Стиль монтажа</legend>
-        <div class="style-options">
-          <div class="style-card">
-            <video class="style-sample" poster="/static/demo-classic.webp" src="/static/demo-classic.mp4" muted playsinline preload="none" aria-hidden="true"></video>
-            <div class="style-copy">
-              <label class="style-choice"><input type="radio" name="edit_style" value="classic" checked>
-                <strong>Классика</strong><small>До трёх слов в кадре, жёлтая подсветка и короткие паузы.</small>
-              </label>
-              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Классика" aria-pressed="false">▶ Пример</button>
-            </div>
-          </div>
-          <div class="style-card">
-            <video class="style-sample" poster="/static/demo-pulse.webp" src="/static/demo-pulse.mp4" muted playsinline preload="none" aria-hidden="true"></video>
-            <div class="style-copy">
-              <label class="style-choice"><input type="radio" name="edit_style" value="pulse">
-                <strong>Пульс</strong><small>По одному крупному слову. Лаймовый акцент и быстрые склейки.</small>
-              </label>
-              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Пульс" aria-pressed="false">▶ Пример</button>
-            </div>
-          </div>
-          <div class="style-card">
-            <video class="style-sample" poster="/static/demo-story.webp" src="/static/demo-story.mp4" muted playsinline preload="none" aria-hidden="true"></video>
-            <div class="style-copy">
-              <label class="style-choice"><input type="radio" name="edit_style" value="story">
-                <strong>Рассказ</strong><small>Белые субтитры фразами. Больше воздуха между репликами, без тизера в начале.</small>
-              </label>
-              <button class="sample-toggle" type="button" aria-label="Смотреть пример: Рассказ" aria-pressed="false">▶ Пример</button>
-            </div>
-          </div>
-        </div>
+        <legend>Стиль монтажа <span class="muted legend-hint">листайте и выбирайте — это живые примеры</span></legend>
+        <div id="style-carousel" class="reel-carousel"></div>
       </fieldset>
       <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
         <span class="upload-glyph" aria-hidden="true">↥</span>
@@ -105,6 +77,7 @@
     <div class="jobs" id="jobs"></div>
   </main>
 </div>
+<script src="/static/styles.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/trends.js"></script>
 </body>

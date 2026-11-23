@@ -212,28 +212,39 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 
 .style-picker { min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
 .style-picker legend { margin-bottom: 12px; padding: 0; font-weight: 750; font-size: 19px; }
-.style-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.style-card {
-  position: relative; display: grid; grid-template-columns: minmax(86px, 42%) 1fr;
-  align-items: center; gap: 10px; padding: 8px; border-radius: 14px;
-  border: 1px solid var(--line); background: #15121b;
-}
-.style-sample { display: block; width: 100%; aspect-ratio: 9/16; border-radius: 8px; background: #110d17; }
-.style-copy { min-width: 0; }
-.style-choice { margin: 0; cursor: pointer; }
-.style-choice::before { content: ""; position: absolute; inset: 0; border-radius: 14px; }
-.style-choice input { position: absolute; right: 8px; top: 8px; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
-.style-choice strong, .style-choice small { display: block; }
-.style-choice strong { color: var(--text); font-size: 17px; margin-bottom: 4px; }
-.style-choice small { line-height: 1.4; font-size: 12px; }
-.style-card:has(:checked) { background: #25271c; border-color: var(--accent); }
-.style-card:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
-.sample-toggle { position: relative; margin-top: 10px; padding: 6px 9px; font: inherit; font-size: 13px;
-  cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
-.sample-toggle[aria-pressed=true] { color: var(--accent); }
-@media (max-width: 800px) {
-  .style-options { grid-template-columns: 1fr; }
-  .style-card { grid-template-columns: 85px 1fr; padding-right: 28px; }
+.legend-hint { font-size: 13px; font-weight: 500; margin-left: 8px; }
+.reel-carousel { position: relative; }
+.reel-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 4px;
+  padding: 4px 4px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.reel { position: relative; flex: 0 0 clamp(150px, 19vw, 210px); scroll-snap-align: start; cursor: pointer;
+  transition: transform .2s; }
+.reel:hover { transform: translateY(-3px); }
+.reel video { display: block; width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 16px;
+  background: #110d17; border: 2px solid var(--line); transition: border-color .2s, box-shadow .2s; }
+.reel.selected video { border-color: var(--accent); box-shadow: 0 0 0 4px #d8ff3e22; }
+.reel-copy { padding: 10px 2px 0; pointer-events: none; }
+.reel-copy strong { display: block; font-size: 16px; }
+.reel-copy small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.reel.selected .reel-copy strong { color: var(--accent); }
+.reel-sound { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%;
+  border: 0; background: #000000a0; color: #fff; font-size: 15px; cursor: pointer; }
+.reel-pick { position: absolute; top: 8px; right: 8px; margin: 0; }
+.reel-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.reel-check { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #ffffffb0; background: #00000070; color: transparent; font-weight: 900; }
+.reel.selected .reel-check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.reel-pick input:focus-visible + .reel-check { outline: 2px solid var(--violet); outline-offset: 2px; }
+.reel-arrow { position: absolute; top: 36%; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--line); background: #15121bdd; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
+.reel-arrow.prev { left: -8px; }
+.reel-arrow.next { right: -8px; }
+.styles-showcase .reel { flex-basis: clamp(190px, 24vw, 290px); }
+.section-lead { text-align: center; max-width: 620px; margin: 10px auto 0; }
+.styles-showcase #style-showcase { margin-top: 22px; }
+@media (max-width: 600px) {
+  .reel-arrow { display: none; }
+  .reel { flex-basis: 44vw; }
+  .styles-showcase .reel { flex-basis: 62vw; }
 }
 
 .trend-panel { margin: 0 0 18px; }

@@ -98,7 +98,7 @@ function upload(file) {
   $("upErr").textContent = "";
   const form = new FormData();
   form.append("file", file);
-  form.append("edit_style", document.querySelector('[name="edit_style"]:checked').value);
+  form.append("edit_style", document.querySelector('[name="edit_style"]:checked')?.value || "classic");
   form.append("language", $("lang").value);
   const xhr = new XMLHttpRequest();
   xhr.open("POST", "/api/videos");
@@ -341,30 +341,4 @@ $("jobs").addEventListener("click", async (e) => {
 flashFromUrl();
 refreshMe().then(async (ok) => { if (ok) { await loadAccounts(); loadJobs(); } });
 
-const samples = document.querySelectorAll(".style-sample");
-for (const sample of samples) {
-  const card = sample.closest(".style-card");
-  const button = card.querySelector(".sample-toggle");
-  const title = card.querySelector("strong").textContent;
-  function updateButton() {
-    const playing = !sample.paused && !sample.ended;
-    button.textContent = playing ? "Ⅱ Пауза" : "▶ Пример";
-    button.setAttribute("aria-pressed", String(playing));
-    button.setAttribute("aria-label", (playing ? "Приостановить пример: " : "Смотреть пример: ") + title);
-  }
-  sample.addEventListener("play", updateButton);
-  sample.addEventListener("pause", updateButton);
-  sample.addEventListener("ended", updateButton);
-  button.addEventListener("click", async () => {
-    if (!sample.paused) {
-      sample.pause();
-      return;
-    }
-    for (const other of samples) if (other !== sample) other.pause();
-    try {
-      await sample.play();
-    } catch {
-      button.textContent = "Повторить";
-    }
-  });
-}
+mountStyleCarousel(document.getElementById("style-carousel"), { selectable: true });

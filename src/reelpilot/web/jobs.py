@@ -7,6 +7,7 @@ import queue
 import threading
 from pathlib import Path
 
+from reelpilot.engine.director import Director
 from reelpilot.engine.hook import HookPicker
 from reelpilot.engine.styles import STYLES
 from reelpilot.engine.pipeline import edit_video
@@ -48,11 +49,12 @@ class Worker(QueueWorker):
     name = "editor"
 
     def __init__(self, db: Database, transcriber: Transcriber,
-                 hook_picker: HookPicker | None = None) -> None:
+                 hook_picker: HookPicker | None = None, director: Director | None = None) -> None:
         super().__init__()
         self.db = db
         self.transcriber = transcriber
         self.hook_picker = hook_picker
+        self.director = director
 
     def pending(self) -> list[str]:
         return [j["id"] for j in self.db.jobs_with_status("queued", "processing")]
@@ -70,6 +72,7 @@ class Worker(QueueWorker):
                 transcriber=self.transcriber,
                 hook_picker=self.hook_picker,
                 log=lambda m: self.db.update_job(job_id, stage=m),
+                director=self.director,
             )
         except Exception as exc:  # report any failure to the user instead of crashing the worker
             log.exception("job %s failed", job_id)

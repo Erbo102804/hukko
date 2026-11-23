@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from .media import run
@@ -103,7 +104,7 @@ def remap_words(words: list[Word], segments: list[Segment]) -> list[Word]:
             if seg.start <= mid < seg.end:
                 start = max(w.start, seg.start) - seg.start + offset
                 end = min(w.end, seg.end) - seg.start + offset
-                out.append(Word(round(start, 3), round(end, 3), w.text))
+                out.append(replace(w, start=round(start, 3), end=round(end, 3)))
         offset += seg.duration
     return out
 
@@ -161,3 +162,40 @@ def close_shots(words: list[Word], rest: float) -> list[Segment]:
             result.append(phrase)
             next_start = phrase.end + rest
     return result
+
+
+def cut_spans(body: list[Segment], spans: list[Segment], min_keep: float) -> list[Segment]:
+    """Remove source-time spans (e.g. flubbed retakes) from the kept segments."""
+    result = list(body)
+    for cut in spans:
+        nxt: list[Segment] = []
+        for seg in result:
+            if cut.end <= seg.start or cut.start >= seg.end:
+                nxt.append(seg)
+                continue
+            if cut.start - seg.start >= min_keep:
+                nxt.append(Segment(seg.start, cut.start))
+            if seg.end - cut.end >= min_keep:
+                nxt.append(Segment(cut.end, seg.end))
+        result = nxt
+    return result
+
+
+def punch_shots(words: list[Word], hold: float = .9, rest: float = 1.5) -> list[Segment]:
+    """Short, strong push-ins starting on words marked as punches (output timeline)."""
+    shots: list[Segment] = []
+    for w in words:
+        if not w.punch or (shots and w.start < shots[-1].end + rest):
+            continue
+        shots.append(Segment(round(max(0.0, w.start - .04), 3), round(w.start + hold, 3)))
+    return shots
+
+
+def cut_points(segments: list[Segment], min_skip: float = .05, min_gap: float = 0.0) -> list[float]:
+    """Output times where the footage jumps by at least `min_skip` s of source."""
+    points, offset = [], 0.0
+    for prev, cur in zip(segments, segments[1:]):
+        offset += prev.duration
+        if abs(cur.start - prev.end) >= min_skip and (not points or offset - points[-1] >= min_gap):
+            points.append(round(offset, 3))
+    return points

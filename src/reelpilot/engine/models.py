@@ -15,6 +15,9 @@ class Word:
     start: float
     end: float
     text: str
+    emphasis: bool = False   # key word: drawn in the style's keyword colour
+    punch: bool = False      # camera punches in when this word is spoken
+    emoji: str = ""          # shown above the caption that contains this word
 
 
 @dataclass(frozen=True)

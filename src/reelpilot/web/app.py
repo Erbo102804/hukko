@@ -72,9 +72,10 @@ def job_view(job: dict, posts: list[dict] = ()) -> dict:
 
 def create_app(settings: Settings, transcriber: Transcriber,
                hook_picker: HookPicker | None = None, start_worker: bool = True,
-               platforms: list[Platform] = ()) -> FastAPI:
+               platforms: list[Platform] = (),
+               director=None) -> FastAPI:
     db = Database(settings.data_dir / "reelpilot.db")
-    worker = Worker(db, transcriber, hook_picker)
+    worker = Worker(db, transcriber, hook_picker, director)
     box = TokenBox(settings.secret_key)
     by_key = {p.key: p for p in platforms}
     publisher = Publisher(db, box, by_key, settings.secret_key)
@@ -230,6 +231,12 @@ def create_app(settings: Settings, transcriber: Transcriber,
                     platforms=by_key, current_user=current_user, own_job=own_job)
 
     # --- billing ---
+    @app.get("/api/styles")
+    def styles():
+        return [{"id": key, "name": st.name, "tagline": st.tagline,
+                 "video": f"/static/styles/{key}.mp4", "poster": f"/static/styles/{key}.webp"}
+                for key, st in STYLES.items()]
+
     @app.get("/api/plans")
     def plans():
         return [vars(p) for p in billing.PLANS.values()]

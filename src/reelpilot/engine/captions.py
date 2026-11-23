@@ -2,26 +2,41 @@
 
 We don't rely on ffmpeg's libass/drawtext (many builds, incl. Homebrew's, lack them):
 each caption state becomes a PNG and an ffmpeg concat list plays them as one stream.
+Animation (pop/bounce) is a few extra frames at the start of each word.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from .models import Word
-from .timeline import ends_sentence
 from .styles import CLASSIC, EditingStyle
+from .timeline import ends_sentence
 
-FONT_CANDIDATES = [
-    "/System/Library/Fonts/Supplemental/Arial Black.ttf",
-    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-]
+SUP = "/System/Library/Fonts/Supplemental/"
+SYS = "/System/Library/Fonts/"
+LINUX = "/usr/share/fonts/truetype/dejavu/"
+# (path, ttc index, variable-font instance)
+FONTS: dict[str, list[tuple[str, int, str | None]]] = {
+    "black": [(SUP + "Arial Black.ttf", 0, None)],
+    "impact": [(SUP + "Impact.ttf", 0, None), (SUP + "Arial Black.ttf", 0, None)],
+    "condensed": [(SYS + "HelveticaNeue.ttc", 9, None), (SUP + "Impact.ttf", 0, None)],
+    "rounded": [(SYS + "SFNSRounded.ttf", 0, "Heavy"), (SUP + "Arial Black.ttf", 0, None)],
+    "sans": [(SYS + "HelveticaNeue.ttc", 1, None), (SUP + "Verdana Bold.ttf", 0, None)],
+    "light": [(SYS + "HelveticaNeue.ttc", 7, None), (SUP + "Georgia.ttf", 0, None)],
+}
+FALLBACK = [(LINUX + "DejaVuSans-Bold.ttf", 0, None), (SUP + "Arial Bold.ttf", 0, None)]
+EMOJI_FONTS = [(SYS + "Apple Color Emoji.ttc", 160), ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)]
+
 WHITE = (255, 255, 255, 255)
-HIGHLIGHT = (255, 214, 0, 255)
+HIGHLIGHT = CLASSIC.accent
 STROKE = (0, 0, 0, 255)
+FRAME = 0.04  # exact in decimal, so overlay durations add up
+# scale of the active word on its first frames
+ANIMATIONS = {"pop": (1.18, 1.07), "bounce": (1.32, 1.12, 0.97), "none": ()}
 
 
 @dataclass(frozen=True)
@@ -29,10 +44,13 @@ class CaptionEvent:
     start: float
     end: float
     words: tuple[str, ...]
-    active: int  # index of the word being spoken
+    active: int                              # index of the word being spoken
+    keys: tuple[bool, ...] = ()              # emphasised words
+    emoji: str = ""                          # shown above the caption
 
 
-def build_events(words: list[Word], per_caption: int, max_gap: float = 0.6, *, uppercase: bool = True) -> list[CaptionEvent]:
+def build_events(words: list[Word], per_caption: int, max_gap: float = 0.6, *,
+                 uppercase: bool = True) -> list[CaptionEvent]:
     """Group words into short captions; one event per spoken word."""
     groups: list[list[Word]] = []
     for w in words:
@@ -46,6 +64,8 @@ def build_events(words: list[Word], per_caption: int, max_gap: float = 0.6, *, u
     events: list[CaptionEvent] = []
     for g_idx, group in enumerate(groups):
         texts = tuple(w.text.upper() if uppercase else w.text for w in group)
+        keys = tuple(w.emphasis for w in group)
+        emoji = next((w.emoji for w in group if w.emoji), "")
         next_start = groups[g_idx + 1][0].start if g_idx + 1 < len(groups) else None
         for i, w in enumerate(group):
             if i + 1 < len(group):
@@ -54,45 +74,118 @@ def build_events(words: list[Word], per_caption: int, max_gap: float = 0.6, *, u
                 end = w.end + 0.25
                 if next_start is not None:
                     end = min(end, next_start)
-            events.append(CaptionEvent(w.start, max(end, w.start + 0.05), texts, i))
+            events.append(CaptionEvent(w.start, max(end, w.start + 0.05), texts, i, keys, emoji))
     return events
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path in FONT_CANDIDATES:
+@lru_cache(maxsize=64)
+def _font(kind: str, size: int) -> ImageFont.FreeTypeFont:
+    for path, index, instance in FONTS.get(kind, []) + FALLBACK:
         if Path(path).exists():
-            return ImageFont.truetype(path, size)
+            font = ImageFont.truetype(path, size, index=index)
+            if instance:
+                try:
+                    font.set_variation_by_name(instance)
+                except (OSError, ValueError):
+                    pass
+            return font
     return ImageFont.load_default(size)
 
 
+@lru_cache(maxsize=32)
+def _emoji(symbol: str, size: int) -> Image.Image | None:
+    for path, native in EMOJI_FONTS:
+        if not Path(path).exists():
+            continue
+        try:
+            font = ImageFont.truetype(path, native)
+            canvas = Image.new("RGBA", (native * 3, native * 2), (0, 0, 0, 0))
+            ImageDraw.Draw(canvas).text((native // 2, native // 4), symbol, font=font, embedded_color=True)
+        except OSError:
+            continue
+        box = canvas.getbbox()
+        if not box:
+            return None
+        glyph = canvas.crop(box)
+        scale = size / max(glyph.size)
+        return glyph.resize((max(1, round(glyph.width * scale)), max(1, round(glyph.height * scale))),
+                            Image.LANCZOS)
+    return None
+
+
+def _fit(draw: ImageDraw.ImageDraw, words: tuple[str, ...], style: EditingStyle, width: int):
+    size = int(width * style.size)
+    while True:
+        font = _font(style.font, size)
+        space = draw.textlength(" ", font=font)
+        widths = [draw.textlength(t, font=font) for t in words]
+        total = sum(widths) + space * (len(widths) - 1)
+        if total <= width * 0.88 or size < 24:
+            return size, font, space, widths, total
+        size = int(size * 0.92)
+
+
 def render_frame(event: CaptionEvent | None, width: int, height: int,
-                 style: EditingStyle = CLASSIC) -> Image.Image:
+                 style: EditingStyle = CLASSIC, scale: float = 1.0) -> Image.Image:
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     if event is None:
         return img
     draw = ImageDraw.Draw(img)
-    size = int(width * style.size)
-    font = _font(size)
-    stroke = max(3, size // 9)
-    space = draw.textlength(" ", font=font)
+    size, font, space, widths, total = _fit(draw, event.words, style, width)
+    stroke = round(size * style.stroke)
+    keyword = style.keyword or style.accent
+    ascent, descent = font.getmetrics()
+    line_h = ascent + descent
+    x0 = (width - total) / 2
+    y = height * style.position - line_h / 2
 
-    # Shrink until the line fits in 90% of the width.
-    while True:
-        widths = [draw.textlength(t, font=font) for t in event.words]
-        total = sum(widths) + space * (len(widths) - 1)
-        if total <= width * 0.9 or size < 24:
-            break
-        size = int(size * 0.9)
-        font = _font(size)
-        stroke = max(3, size // 9)
-        space = draw.textlength(" ", font=font)
+    if style.box:
+        pad_x, pad_y = size * .45, size * .28
+        draw.rounded_rectangle((x0 - pad_x, y - pad_y, x0 + total + pad_x, y + line_h + pad_y),
+                               radius=size * .35, fill=style.box)
 
-    x = (width - total) / 2
-    y = height * style.position  # lower third, above platform UI
+    # word placements; the active word may be scaled around its own centre
+    placed = []
+    x = x0
     for i, (text, w) in enumerate(zip(event.words, widths)):
-        color = style.accent if i == event.active else WHITE
-        draw.text((x, y), text, font=font, fill=color, stroke_width=stroke, stroke_fill=STROKE)
+        if i == event.active:
+            color = style.accent
+        elif i < len(event.keys) and event.keys[i]:
+            color = keyword
+        else:
+            color = WHITE
+        f, s, ww = font, stroke, w
+        if i == event.active and scale != 1.0:
+            f = _font(style.font, max(8, round(size * scale)))
+            s = round(stroke * scale)
+            ww = draw.textlength(text, font=f)
+        cx = x + w / 2
+        a2, d2 = f.getmetrics()
+        placed.append((cx - ww / 2, y + line_h / 2 - (a2 + d2) / 2, text, f, s, color))
         x += w + space
+
+    if style.glow:
+        glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        for px, py, text, f, s, _ in placed:
+            gd.text((px, py), text, font=f, fill=style.glow, stroke_width=max(s, size // 10),
+                    stroke_fill=style.glow)
+        img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(size / 5)))
+        draw = ImageDraw.Draw(img)
+    for px, py, text, f, s, color in placed:
+        if s:
+            draw.text((px, py), text, font=f, fill=color, stroke_width=s, stroke_fill=STROKE)
+        else:
+            shadow = (0, 0, 0, 150) if not style.box else None
+            if shadow:
+                draw.text((px + size * .04, py + size * .05), text, font=f, fill=shadow)
+            draw.text((px, py), text, font=f, fill=color)
+
+    if style.emoji and event.emoji:
+        glyph = _emoji(event.emoji, round(size * 1.35 * (scale if scale > 1 else 1)))
+        if glyph is not None:
+            img.alpha_composite(glyph, (round(width / 2 - glyph.width / 2),
+                                        round(y - glyph.height - size * .35)))
     return img
 
 
@@ -103,7 +196,8 @@ def write_overlay(
     """Write PNG frames and an ffmpeg concat list covering [0, total]. Returns the list path."""
     out_dir.mkdir(parents=True, exist_ok=True)
     blank = out_dir / "blank.png"
-    render_frame(None, width, height).save(blank)
+    render_frame(None, width, height).save(blank, compress_level=1)
+    steps = ANIMATIONS.get(style.animation, ())
 
     entries: list[tuple[Path, float]] = []
     cursor = 0.0
@@ -113,16 +207,24 @@ def write_overlay(
             continue
         if start > cursor:
             entries.append((blank, start - cursor))
+        t = start
+        for k, scale in enumerate(steps):
+            if end - t <= FRAME * 1.5:
+                break
+            frame = out_dir / f"cap_{n:05d}_{k}.png"
+            render_frame(ev, width, height, style, scale).save(frame, compress_level=1)
+            entries.append((frame, FRAME))
+            t += FRAME
         frame = out_dir / f"cap_{n:05d}.png"
-        render_frame(ev, width, height, style).save(frame)
-        entries.append((frame, end - start))
+        render_frame(ev, width, height, style).save(frame, compress_level=1)
+        entries.append((frame, end - t))
         cursor = end
     if cursor < total:
         entries.append((blank, total - cursor))
 
     lines = ["ffconcat version 1.0"]
     for path, dur in entries:
-        lines += [f"file '{path.name}'", f"duration {dur:.3f}"]
+        lines += [f"file '{path.name}'", f"duration {dur:.6f}"]
     lines.append(f"file '{entries[-1][0].name}'" if entries else f"file '{blank.name}'")
     listing = out_dir / "captions.ffconcat"
     listing.write_text("\n".join(lines) + "\n")

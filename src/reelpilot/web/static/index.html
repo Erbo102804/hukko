@@ -10,7 +10,7 @@
 <div class="wrap">
   <header class="top">
     <a class="logo" href="/" aria-label="ReelPilot"><span class="logo-mark" aria-hidden="true">▶</span>Reel<b>Pilot</b></a>
-    <nav aria-label="Навигация"><a href="#workflow">Как работает</a><a href="#pricing">Тарифы</a></nav>
+    <nav aria-label="Навигация"><a href="#styles">Стили</a><a href="#workflow">Как работает</a><a href="#pricing">Тарифы</a></nav>
     <a class="btn" href="/app">Войти <span aria-hidden="true">↗</span></a>
   </header>
 
@@ -48,6 +48,12 @@
       <span>Instagram Reels</span><span>TikTok</span><span>YouTube Shorts</span>
     </div>
 
+    <section id="styles" class="styles-showcase">
+      <h2>10 стилей монтажа</h2>
+      <p class="muted section-lead">Каждый пример ниже смонтирован нашим движком из одного и того же исходника. Включите звук, чтобы услышать звуки на склейках.</p>
+      <div id="style-showcase"></div>
+    </section>
+
     <section id="workflow">
       <h2>От исходника до поста</h2>
       <div class="steps">
@@ -64,7 +70,9 @@
   </main>
   <footer>© ReelPilot</footer>
 </div>
+<script src="/static/styles.js"></script>
 <script>
+mountStyleCarousel(document.getElementById("style-showcase"), { autoAdvance: true });
 const stage = document.getElementById("motion-stage");
 const motion = stage.querySelector(".motion-toggle");
 motion.addEventListener("click", () => {

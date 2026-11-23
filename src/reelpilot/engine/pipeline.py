@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Callable
 
 from . import captions as cap
+from . import sfx as sound
 from . import render as rnd
 from . import timeline as tl
+from .director import Director, HeuristicDirector, apply_plan
 from .framing import speaker_center
 from .hook import HookPicker
 from .media import probe, require_ffmpeg
@@ -29,6 +31,8 @@ class EditResult:
     hook: HookChoice | None
     transcript: str
     warnings: list[str] = field(default_factory=list)
+    retakes: int = 0
+    style: str = ""
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -52,6 +56,7 @@ def edit_video(
     transcriber: Transcriber,
     hook_picker: HookPicker | None = None,
     log: Callable[[str], None] = lambda _m: None,
+    director: Director | None = None,
 ) -> EditResult:
     require_ffmpeg()
     source = validate_input(source)
@@ -74,6 +79,17 @@ def edit_video(
         body = tl.cut_fillers(body, words, options.min_keep)
     if words:
         body = tl.protect_speech(body, words, info.duration)
+    retakes = 0
+    if words:
+        log("Монтирую как режиссёр: дубли, акценты, наезды…")
+        try:
+            plan = (director or HeuristicDirector())(words)
+        except Exception as exc:  # the AI director is an upgrade, never a blocker
+            warnings.append(f"ИИ-режиссёр недоступен, использую базовый: {exc}")
+            plan = HeuristicDirector()(words)
+        words, spans = apply_plan(words, plan)
+        retakes = len(spans)
+        body = tl.cut_spans(body, spans, options.min_keep)
     if not body:
         body = [Segment(0.0, info.duration)]
         warnings.append("Не нашёл речь: оставил видео целиком")
@@ -95,7 +111,9 @@ def edit_video(
     size = rnd.output_size(info, options.vertical, options.width, options.height)
     out_words = tl.remap_words(words, segments)
     style = options.caption_style or cap.CLASSIC
-    shots = tl.close_shots(out_words, style.shot_spacing)
+    punches = tl.punch_shots(out_words) if style.punch_zoom > 1 else []
+    shots = [s for s in tl.close_shots(out_words, style.shot_spacing)
+             if not any(p.start < s.end and s.start < p.end for p in punches)]
     total = sum(s.duration for s in segments)
 
     with tempfile.TemporaryDirectory(prefix="reelpilot-") as tmp:
@@ -104,10 +122,16 @@ def edit_video(
             log("Рисую субтитры…")
             events = cap.build_events(out_words, options.words_per_caption, uppercase=style.uppercase)
             listing = cap.write_overlay(events, total, size[0], size[1], Path(tmp), style)
+        fx = None
+        if style.sfx and info.has_audio:
+            cuts = tl.cut_points(segments, min_skip=.8, min_gap=2.5)
+            fx = sound.build_track(total, cuts, [p.start for p in punches], Path(tmp) / "sfx.wav")
         log("Рендерю ролик…")
         center = speaker_center(source, info) if options.vertical else .5
         cmd = rnd.build_command(source, output, segments, info, size, options.vertical, listing,
-                                close_shots=shots, zoom=style.close_zoom, center=center)
+                                close_shots=shots, zoom=style.close_zoom, center=center,
+                                punches=punches, punch_zoom=style.punch_zoom, grade=style.grade,
+                                progress=style.progress, sfx=fx)
         rnd.render(cmd)
 
     result = EditResult(
@@ -119,6 +143,8 @@ def edit_video(
         hook=hook,
         transcript=" ".join(w.text for w in words),
         warnings=warnings,
+        retakes=retakes,
+        style=style.name,
     )
     output.with_suffix(".json").write_text(
         json.dumps(result.to_json(), ensure_ascii=False, indent=2)
