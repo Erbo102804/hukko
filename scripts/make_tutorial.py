@@ -28,8 +28,9 @@ FONT = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 TEXT = "/System/Library/Fonts/HelveticaNeue.ttc"
 ACCENT, VIOLET = (216, 255, 62), (169, 152, 255)
 
-def shot(file, box, label, title, line):
-    return {"shot": file, "box": box, "label": label, "title": title, "line": line}
+def shot(file, box, label, title, line, focus=None):
+    """`focus` = a rectangle on the screenshot to ring in the accent colour (the button to press)."""
+    return {"shot": file, "box": box, "label": label, "title": title, "line": line, "focus": focus}
 
 
 def card(heading, lines, label, title, line, button="", kind="window"):
@@ -37,6 +38,10 @@ def card(heading, lines, label, title, line, button="", kind="window"):
     return {"card": {"heading": heading, "lines": lines, "button": button, "kind": kind},
             "label": label, "title": title, "line": line}
 
+
+CONNECT_BOX = (440, 370, 1000, 690)   # publish block with the three "Подключить" buttons on connect.jpg
+BTN = {"youtube": (452, 443, 715, 496), "instagram": (452, 533, 673, 586), "tiktok": (452, 623, 646, 676)}
+SAFE = "Отключить можно в любой момент кнопкой «отключить» рядом с названием аккаунта."
 
 TUTORIALS = {
     # screenshots s1..s7: landing, styles, upload, finished reel, publish, profile, ideas
@@ -55,6 +60,57 @@ TUTORIALS = {
              "Во вкладке «Мои идеи» искусственный интеллект изучит ваши ролики и расскажет, что у вас заходит."),
         shot("s7.jpg", (250, 40, 900, 340), "", "10 идей со сценариями",
              "И предложит десять идей со сценарием. Нажмите «Снять это» — и вперёд!"),
+    ],
+    "connect-youtube": [
+        card("Подключаем YouTube", ["Откройте готовый ролик", "Нажмите «Подключить YouTube-канал»",
+                                    "Разрешите доступ в окне Google"], "", "YouTube за 3 шага",
+             "Подключаем Ютуб за три шага. Это нужно сделать один раз.", kind="steps"),
+        shot("connect.jpg", CONNECT_BOX, "Шаг 1", "Нажмите «Подключить»",
+             "Откройте готовый ролик в разделе «Мои ролики» и в блоке «Куда публикуем?» нажмите «Подключить Ютуб-канал».",
+             focus=BTN["youtube"]),
+        card("Вход через Google", ["Выберите аккаунт Google,", "к которому привязан ваш канал", "",
+                                   "ReelPilot просит доступ:", "• публиковать видео на канал", "• видеть название канала"],
+             "Шаг 2", "Нажмите «Разрешить»",
+             "Откроется окно Гугл. Выберите аккаунт, где ваш канал, и нажмите «Разрешить». "
+             "Пароль вводится только на сайте Гугл, мы его не видим.", button="Разрешить"),
+        shot("connected.jpg", (448, 40, 1000, 440), "Шаг 3", "Публикуйте",
+             "Готово: рядом появится название канала. Проверьте заголовок, выберите доступ и нажмите «Опубликовать в Ютуб Шортс». " + SAFE),
+    ],
+    "connect-instagram": [
+        card("Подключаем Instagram", ["Включите профессиональный аккаунт", "Нажмите «Подключить Instagram»",
+                                      "Разрешите доступ"], "", "Instagram за 3 шага",
+             "Подключаем Инстаграм за три шага.", kind="steps"),
+        card("В приложении Instagram", ["Профиль, затем меню (три полоски)", "«Тип аккаунта и инструменты»",
+                                        "«Переключиться на профессиональный»", "Выберите «Автор»"],
+             "Шаг 1", "Профессиональный аккаунт",
+             "Сначала включите профессиональный аккаунт, это бесплатно. В приложении Инстаграм откройте профиль, меню, "
+             "«Тип аккаунта и инструменты» и переключитесь на профессиональный аккаунт автора. Без этого Инстаграм не разрешает публиковать через сервисы.",
+             kind="steps"),
+        shot("connect.jpg", CONNECT_BOX, "Шаг 2", "Нажмите «Подключить»",
+             "Теперь в кабинете откройте готовый ролик и нажмите «Подключить Инстаграм».", focus=BTN["instagram"]),
+        card("Вход через Instagram", ["Войдите в свой Instagram", "", "ReelPilot просит доступ:",
+                                      "• публиковать Reels", "• видеть имя аккаунта"],
+             "Шаг 3", "Разрешите доступ",
+             "Войдите в свой Инстаграм и нажмите «Разрешить». Пароль вводится только на сайте Инстаграма.", button="Разрешить"),
+        card("Готово", ["Рядом появится @ваш_аккаунт", "Проверьте подпись к ролику", "Нажмите «Опубликовать в Instagram Reels»"],
+             "", "Публикуйте", "Готово: рядом появится имя аккаунта. Проверьте подпись и нажмите «Опубликовать». " + SAFE,
+             kind="steps"),
+    ],
+    "connect-tiktok": [
+        card("Подключаем TikTok", ["Нажмите «Подключить TikTok»", "Авторизуйтесь в TikTok",
+                                   "Выберите настройки поста"], "", "TikTok за 3 шага",
+             "Подключаем ТикТок за три шага.", kind="steps"),
+        shot("connect.jpg", CONNECT_BOX, "Шаг 1", "Нажмите «Подключить»",
+             "Откройте готовый ролик и в блоке «Куда публикуем?» нажмите «Подключить ТикТок».", focus=BTN["tiktok"]),
+        card("Вход через TikTok", ["Войдите в свой TikTok", "", "ReelPilot просит доступ:",
+                                   "• публиковать видео", "• видеть имя аккаунта"],
+             "Шаг 2", "Авторизуйте",
+             "Войдите в свой ТикТок и нажмите «Авторизовать». Пароль вводится только на сайте ТикТока.", button="Авторизовать"),
+        card("Перед публикацией", ["Кто увидит ролик", "Комментарии, дуэты, стежки",
+                                   "Отметьте согласие с правилами", "Нажмите «Опубликовать в TikTok»"],
+             "Шаг 3", "Настройте пост",
+             "Перед каждой публикацией выберите, кто увидит ролик, разрешите или выключите комментарии и дуэты, "
+             "отметьте согласие с правилами ТикТока и нажмите «Опубликовать». " + SAFE, kind="steps"),
     ],
     # screenshots: connect.jpg (publish block with "Подключить" buttons), connected.jpg (YouTube connected)
     "connect-socials": [
@@ -119,7 +175,12 @@ def frame(folder: Path, scene: dict) -> Image.Image:
         draw_card(d, scene["card"])
         return bg
 
-    shot_img = Image.open(folder / scene["shot"]).convert("RGB").crop(scene["box"])
+    full = Image.open(folder / scene["shot"]).convert("RGB")
+    if scene.get("focus"):
+        x0, y0, x1, y1 = scene["focus"]
+        ring = ImageDraw.Draw(full)
+        ring.rounded_rectangle((x0 - 6, y0 - 6, x1 + 6, y1 + 6), 16, outline=ACCENT, width=5)
+    shot_img = full.crop(scene["box"])
     scale = (W - 100) / shot_img.width
     shot_img = shot_img.resize((W - 100, round(shot_img.height * scale)), Image.LANCZOS)
     max_h = H - 620

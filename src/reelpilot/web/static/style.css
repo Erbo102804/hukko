@@ -321,3 +321,5 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 .video-dialog::backdrop { background: #000000c8; }
 .video-dialog video { display: block; width: 100%; aspect-ratio: 9/16; border-radius: 20px; }
 .video-close { position: absolute; top: -14px; right: -14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 900; cursor: pointer; }
+.connect-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.connect-row .help-link { margin: 0; }

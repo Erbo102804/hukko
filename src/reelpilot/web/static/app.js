@@ -124,9 +124,9 @@ function upload(file) {
 
 // --- publishing ---
 const PLATFORMS = {
-  youtube: { label: "YouTube Shorts", connect: "Подключить YouTube-канал", what: "Канал", site: "YouTube" },
-  instagram: { label: "Instagram Reels", connect: "Подключить Instagram", what: "Аккаунт", site: "Instagram" },
-  tiktok: { label: "TikTok", connect: "Подключить TikTok", what: "Аккаунт", site: "TikTok" },
+  youtube: { label: "YouTube Shorts", connect: "Подключить YouTube-канал", what: "Канал", site: "YouTube", howto: "40 с" },
+  instagram: { label: "Instagram Reels", connect: "Подключить Instagram", what: "Аккаунт", site: "Instagram", howto: "47 с" },
+  tiktok: { label: "TikTok", connect: "Подключить TikTok", what: "Аккаунт", site: "TikTok", howto: "34 с" },
 };
 
 function platformForm(key, j, r, post) {
@@ -169,7 +169,8 @@ function platformSection(key, j, r) {
   } else if (!acc.available) {
     html += `<p class="muted">Публикация ещё не настроена на сервере.</p>`;
   } else if (!acc.connected) {
-    html += `<a class="btn" href="/oauth/${key}/start">${p.connect}</a>`;
+    html += `<div class="connect-row"><a class="btn" href="/oauth/${key}/start">${p.connect}</a>
+      <button class="help-link" type="button" data-help-video="connect-${key}">▶ Как подключить ${p.site} · ${p.howto}</button></div>`;
   } else {
     html += platformForm(key, j, r, post);
   }
@@ -177,9 +178,7 @@ function platformSection(key, j, r) {
 }
 
 function publishBlock(j, r) {
-  const needsConnect = Object.keys(PLATFORMS).some((k) => accounts[k]?.available && !accounts[k]?.connected);
   return `<p style="margin:18px 0 0;font-size:17px"><b>Куда публикуем?</b></p>` +
-    (needsConnect ? `<button class="help-link" type="button" data-help-video="connect-socials">▶ Как подключить соцсети · 1 мин</button>` : "") +
     Object.keys(PLATFORMS).map((k) => platformSection(k, j, r)).join("");
 }
 
