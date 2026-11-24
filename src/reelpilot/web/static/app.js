@@ -18,6 +18,7 @@ function showMe(me) {
   $("auth").hidden = true;
   $("main").hidden = false;
   $("account").hidden = false;
+  document.dispatchEvent(new Event("rp:ready"));
   $("usage").innerHTML = `${esc(me.email)} · тариф <b>${esc(me.plan_name)}</b> · осталось <b>${me.left}</b> из ${me.limit}`;
   const next = me.can_upgrade.find((p) => p !== me.plan && (me.plan === "free" || p === "pro"));
   $("upgrade").hidden = !next;

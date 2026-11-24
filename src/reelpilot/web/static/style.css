@@ -248,8 +248,6 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 }
 
 .trend-panel { margin: 0 0 18px; }
-.trend-panel summary { cursor: pointer; font-weight: 750; }
-.trend-panel summary span { display: inline-block; margin-left: 6px; font-size: 13px; color: var(--violet); }
 .trend-tools { align-items: end; }
 .trend-tools label { margin-bottom: 0; }
 #trend-status, .trend-item small { color: var(--muted); font-size: 13px; }
@@ -258,3 +256,23 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 .trend-item h3 { margin: 7px 0; }
 .trend-item a { display: block; margin-top: 9px; color: var(--violet); font-size: 13px; }
 .ai-note { text-align: center; font-size: 12px; margin: 6px auto 0; }
+.ideas-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.ideas-head h2 { margin: 0; font-size: 21px; }
+.ideas-tabs { margin: 0; }
+.viral-list { display: grid; gap: 14px; }
+.viral { display: grid; grid-template-columns: 128px 1fr; gap: 16px; background: var(--bg); border-radius: 14px; padding: 14px; }
+.viral-thumb { position: relative; display: block; width: 128px; aspect-ratio: 9/16; border-radius: 10px; overflow: hidden; background: #110d17; }
+.viral-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.viral-badge { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--accent-ink); }
+.viral h3 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; }
+.viral-meta { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+.viral-meta b { color: var(--accent); }
+.viral dl { margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.viral dt { font-weight: 700; color: var(--violet); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.viral dd { margin: 2px 0 0; }
+.viral ol { margin: 4px 0 0; padding-left: 18px; }
+.viral .first-line { font-weight: 650; }
+.viral-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.shoot-tip { margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--accent); background: #1c1f12; font-size: 14px; }
+.shoot-tip ol { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 600px) { .viral { grid-template-columns: 96px 1fr; } .viral-thumb { width: 96px; } }

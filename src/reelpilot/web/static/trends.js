@@ -1,5 +1,4 @@
 (() => {
-  const panel = document.getElementById("trends");
   const region = document.getElementById("trend-region");
   const order = document.getElementById("trend-order");
   const refresh = document.getElementById("trend-refresh");
@@ -41,7 +40,8 @@
     }
   }
 
-  panel.addEventListener("toggle", () => { if (panel.open && !panel.closest("[hidden]")) load(); });
+  let loaded = false;
+  document.addEventListener("rp:tab", (e) => { if (e.detail === "search" && !loaded) { loaded = true; load(); } });
   region.addEventListener("change", load);
   order.addEventListener("change", render);
   refresh.addEventListener("click", load);

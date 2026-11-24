@@ -37,6 +37,7 @@ class Settings:
     instagram_app_id: str | None = None
     instagram_app_secret: str | None = None
     instagram_api_version: str = ""
+    youtube_api_key: str | None = None   # YouTube Data API key for trend analytics (no OAuth needed)
 
     def redirect_uri(self, platform: str) -> str:
         return f"{self.public_url.rstrip('/')}/oauth/{platform}/callback"
@@ -64,4 +65,5 @@ class Settings:
             instagram_app_id=os.environ.get("INSTAGRAM_APP_ID"),
             instagram_app_secret=os.environ.get("INSTAGRAM_APP_SECRET"),
             instagram_api_version=os.environ.get("INSTAGRAM_API_VERSION", ""),
+            youtube_api_key=os.environ.get("YOUTUBE_API_KEY"),
         )

@@ -24,6 +24,7 @@ from .db import Database
 from .jobs import Worker
 from .publisher import Publisher
 from .trends import REGIONS, Trends
+from .viral import NICHES, REGIONS as VIRAL_REGIONS, ViralError, YouTubeTrends
 from .tokens import TokenBox
 from .platforms import Platform
 
@@ -73,7 +74,7 @@ def job_view(job: dict, posts: list[dict] = ()) -> dict:
 def create_app(settings: Settings, transcriber: Transcriber,
                hook_picker: HookPicker | None = None, start_worker: bool = True,
                platforms: list[Platform] = (),
-               director=None) -> FastAPI:
+               director=None, viral: YouTubeTrends | None = None, coach=None) -> FastAPI:
     db = Database(settings.data_dir / "reelpilot.db")
     worker = Worker(db, transcriber, hook_picker, director)
     box = TokenBox(settings.secret_key)
@@ -115,6 +116,24 @@ def create_app(settings: Settings, transcriber: Transcriber,
         try:
             return trends.get(region)
         except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @app.get("/api/viral/options")
+    def viral_options(user: dict = Depends(current_user)):
+        return {"available": viral is not None, "ai": coach is not None,
+                "niches": [{"id": k, "name": v[0]} for k, v in NICHES.items()],
+                "regions": list(VIRAL_REGIONS)}
+
+    @app.get("/api/viral")
+    def viral_clips(niche: str = "business", region: str = "KZ", q: str = "",
+                    user: dict = Depends(current_user)):
+        if viral is None:
+            raise HTTPException(404, "Анализ трендов ещё не настроен на сервере")
+        try:
+            return viral.get(niche, region, q, analyze=coach)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except ViralError as exc:
             raise HTTPException(503, str(exc)) from exc
 
     # --- pages ---

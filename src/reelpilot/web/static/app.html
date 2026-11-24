@@ -34,27 +34,53 @@
 
   <main id="main" hidden>
     <div class="workspace-intro"><h1>Твоя монтажная</h1><p class="muted">Загрузи исходник и посмотри готовый ролик.</p></div>
-    <details class="trend-panel card" id="trends">
-      <summary>Зарубежные тренды <span>Идеи для роликов</span></summary>
-      <div class="row trend-tools">
-        <label>Страна<select id="trend-region">
-          <option value="US">США</option><option value="GB">Великобритания</option>
-          <option value="DE">Германия</option><option value="JP">Япония</option>
-        </select></label>
-        <label>Сортировка<select id="trend-order">
-          <option value="started">Сначала новые</option><option value="volume">По числу запросов</option>
-        </select></label>
-        <button class="btn" type="button" id="trend-refresh">Обновить</button>
+    <section class="trend-panel card" id="ideas">
+      <div class="ideas-head">
+        <h2>Что снимать сегодня</h2>
+        <div class="tabs ideas-tabs" role="tablist">
+          <button class="btn on" type="button" role="tab" aria-selected="true" data-tab="viral">Вирусные ролики</button>
+          <button class="btn" type="button" role="tab" aria-selected="false" data-tab="search">Поисковые запросы</button>
+        </div>
       </div>
-      <p class="muted">Поисковые тренды Google за 24 часа. Объём запросов приблизительный.</p>
-      <p id="trend-status" role="status"></p>
-      <div id="trend-list"></div>
-    </details>
+      <div id="viral-pane" role="tabpanel">
+        <div class="row trend-tools">
+          <label>Ниша<select id="viral-niche"></select></label>
+          <label>Страна<select id="viral-region">
+            <option value="KZ">Казахстан</option><option value="KG">Кыргызстан</option>
+            <option value="UZ">Узбекистан</option><option value="RU">Россия</option>
+            <option value="US">США</option><option value="GB">Великобритания</option>
+          </select></label>
+          <label>Своя тема<input id="viral-q" maxlength="60" placeholder="например, кофейня"></label>
+          <button class="btn" type="button" id="viral-refresh">Показать</button>
+        </div>
+        <p class="muted">Shorts за 3 дня, которые набрали в разы больше просмотров, чем обычно у их канала. ИИ разбирает, почему они зашли, и как снять своё.</p>
+        <p id="viral-status" role="status"></p>
+        <div id="viral-list" class="viral-list"></div>
+      </div>
+      <div id="search-pane" role="tabpanel" hidden>
+        <div id="trends">
+          <div class="row trend-tools">
+            <label>Страна<select id="trend-region">
+              <option value="US">США</option><option value="GB">Великобритания</option>
+              <option value="DE">Германия</option><option value="JP">Япония</option>
+            </select></label>
+            <label>Сортировка<select id="trend-order">
+              <option value="started">Сначала новые</option><option value="volume">По числу запросов</option>
+            </select></label>
+            <button class="btn" type="button" id="trend-refresh">Обновить</button>
+          </div>
+          <p class="muted">Поисковые тренды Google за 24 часа. Объём запросов приблизительный.</p>
+          <p id="trend-status" role="status"></p>
+          <div id="trend-list"></div>
+        </div>
+      </div>
+    </section>
     <div class="card upload-card">
       <fieldset class="style-picker">
         <legend>Стиль монтажа <span class="muted legend-hint">листайте и выбирайте · исходники примеров созданы ИИ</span></legend>
         <div id="style-carousel" class="reel-carousel"></div>
       </fieldset>
+      <div class="shoot-tip" id="shoot-tip" hidden></div>
       <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
         <span class="upload-glyph" aria-hidden="true">↥</span>
         <strong>Перетащите видео сюда</strong>
@@ -80,5 +106,6 @@
 <script src="/static/styles.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/trends.js"></script>
+<script src="/static/viral.js"></script>
 </body>
 </html>
