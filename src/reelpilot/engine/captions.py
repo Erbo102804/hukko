@@ -20,13 +20,16 @@ SUP = "/System/Library/Fonts/Supplemental/"
 SYS = "/System/Library/Fonts/"
 LINUX = "/usr/share/fonts/truetype/dejavu/"
 # (path, ttc index, variable-font instance)
+ROBOTO = "/usr/share/fonts/truetype/roboto/unhinted/"
+# macOS fonts first, then the Debian packages installed in deploy/Dockerfile
 FONTS: dict[str, list[tuple[str, int, str | None]]] = {
-    "black": [(SUP + "Arial Black.ttf", 0, None)],
-    "impact": [(SUP + "Impact.ttf", 0, None), (SUP + "Arial Black.ttf", 0, None)],
-    "condensed": [(SYS + "HelveticaNeue.ttc", 9, None), (SUP + "Impact.ttf", 0, None)],
-    "rounded": [(SYS + "SFNSRounded.ttf", 0, "Heavy"), (SUP + "Arial Black.ttf", 0, None)],
-    "sans": [(SYS + "HelveticaNeue.ttc", 1, None), (SUP + "Verdana Bold.ttf", 0, None)],
-    "light": [(SYS + "HelveticaNeue.ttc", 7, None), (SUP + "Georgia.ttf", 0, None)],
+    "black": [(SUP + "Arial Black.ttf", 0, None), (ROBOTO + "RobotoTTF/Roboto-Black.ttf", 0, None)],
+    "impact": [(SUP + "Impact.ttf", 0, None), (ROBOTO + "RobotoCondensed-Bold.ttf", 0, None)],
+    "condensed": [(SYS + "HelveticaNeue.ttc", 9, None), (ROBOTO + "RobotoCondensed-Bold.ttf", 0, None)],
+    "rounded": [(SYS + "SFNSRounded.ttf", 0, "Heavy"),
+                ("/usr/share/fonts/truetype/comfortaa/Comfortaa-Bold.ttf", 0, None)],
+    "sans": [(SYS + "HelveticaNeue.ttc", 1, None), (ROBOTO + "RobotoTTF/Roboto-Bold.ttf", 0, None)],
+    "light": [(SYS + "HelveticaNeue.ttc", 7, None), (ROBOTO + "RobotoTTF/Roboto-Light.ttf", 0, None)],
 }
 FALLBACK = [(LINUX + "DejaVuSans-Bold.ttf", 0, None), (SUP + "Arial Bold.ttf", 0, None)]
 EMOJI_FONTS = [(SYS + "Apple Color Emoji.ttc", 160), ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)]

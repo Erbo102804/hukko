@@ -1,15 +1,18 @@
 """HTTP API + static pages for the ReelPilot web cabinet."""
 from __future__ import annotations
 
+import html
 import json
+import shutil
 import re
 import time
 import uuid
 from collections import defaultdict, deque
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -26,7 +29,7 @@ from .publisher import Publisher
 from .trends import REGIONS, Trends
 from .viral import NICHES, REGIONS as VIRAL_REGIONS, ViralError, YouTubeTrends
 from .tokens import TokenBox
-from .platforms import Platform
+from .platforms import Platform, Tokens
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "rp_session"
@@ -145,6 +148,21 @@ def create_app(settings: Settings, transcriber: Transcriber,
     def cabinet():
         return FileResponse(STATIC / "app.html")
 
+    contact = settings.support_email or "support@" + (urlsplit(settings.public_url).hostname or "localhost")
+    legal_values = {"OPERATOR": settings.operator_name, "EMAIL": contact,
+                    "SITE": settings.public_url.rstrip("/"), "UPDATED": "24 ноября 2026"}
+
+    def legal_page(page: str):
+        def view():
+            text = (STATIC / "legal" / f"{page}.html").read_text()
+            for key, value in legal_values.items():
+                text = text.replace("{{" + key + "}}", html.escape(value))
+            return HTMLResponse(text)
+        return view
+
+    for page in ("privacy", "terms", "data-deletion"):
+        app.add_api_route(f"/{page}", legal_page(page), methods=["GET"], include_in_schema=False)
+
     @app.get("/health")
     def health():
         return {"ok": True}
@@ -179,6 +197,23 @@ def create_app(settings: Settings, transcriber: Transcriber,
 
     @app.post("/api/logout")
     def logout(response: Response):
+        response.delete_cookie(COOKIE)
+        return {"ok": True}
+
+    @app.delete("/api/me")
+    def delete_me(response: Response, user: dict = Depends(current_user)):
+        for acc in db.query("SELECT platform, access_token, refresh_token, expires_at FROM accounts"
+                            " WHERE user_id = ?", (user["id"],)):
+            platform = by_key.get(acc["platform"])
+            if platform is not None:
+                try:
+                    platform.revoke(Tokens(box.open(acc["access_token"]), box.open(acc["refresh_token"]),
+                                           acc["expires_at"] or 0))
+                except Exception:  # never block deletion on a third-party API
+                    pass
+        shutil.rmtree(uploads / str(user["id"]), ignore_errors=True)
+        db.delete_user(user["id"])
+        db.log_event(None, "user_deleted", {})
         response.delete_cookie(COOKIE)
         return {"ok": True}
 

@@ -50,6 +50,8 @@ def main() -> None:
                      viral=YouTubeTrends(settings.youtube_api_key) if settings.youtube_api_key else None,
                      coach=coach)
     uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)),
+                proxy_headers=True,  # real client IP behind Caddy (rate limits, logs)
+                forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"),
                 access_log=not any(platform.key == "tiktok" for platform in platforms))
 
 

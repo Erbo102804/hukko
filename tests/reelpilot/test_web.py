@@ -160,3 +160,36 @@ def test_story_style_survives_queue_and_skips_teaser(app, talking_video):
     assert (done["edit_style"], done["style_name"]) == ("story", "Рассказ")
     assert done["status"] == "done", done["error"]
     assert done["result"]["hook"] is None
+
+
+def test_legal_pages_fill_contact_and_escape(tmp_path):
+    settings = Settings(data_dir=tmp_path, secret_key="k" * 32, public_url="https://reel.example",
+                        support_email="help@reel.example", operator_name="ИП <Тест>")
+    c = TestClient(create_app(settings, fake_transcriber, start_worker=False))
+    for page in ("privacy", "terms", "data-deletion"):
+        r = c.get(f"/{page}")
+        assert r.status_code == 200 and "help@reel.example" in r.text and "{{" not in r.text
+    assert "ИП &lt;Тест&gt;" in c.get("/privacy").text
+    assert c.get("/health").json() == {"ok": True}
+
+
+def test_delete_me_erases_user_and_files(app):
+    c = client_for(app)
+    job = upload(c).json()
+    db = app.state.db
+    folder = db.job(job["id"])["output_path"].rsplit("/", 1)[0]
+    import os
+    assert os.path.isdir(folder)
+    assert c.delete("/api/me").json() == {"ok": True}
+    assert not os.path.isdir(folder)
+    assert db.user_by_email("a@example.com") is None and db.job(job["id"]) is None
+    assert c.get("/api/me").status_code == 401
+
+
+def test_secure_cookies_default_on_https(monkeypatch, tmp_path):
+    monkeypatch.setenv("REELPILOT_DATA", str(tmp_path))
+    monkeypatch.delenv("SECURE_COOKIES", raising=False)
+    monkeypatch.setenv("PUBLIC_URL", "https://reel.example")
+    assert Settings.from_env().secure_cookies is True
+    monkeypatch.setenv("PUBLIC_URL", "http://localhost:8000")
+    assert Settings.from_env().secure_cookies is False

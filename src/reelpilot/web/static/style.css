@@ -276,3 +276,10 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 .shoot-tip { margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--accent); background: #1c1f12; font-size: 14px; }
 .shoot-tip ol { margin: 6px 0 0; padding-left: 18px; }
 @media (max-width: 600px) { .viral { grid-template-columns: 96px 1fr; } .viral-thumb { width: 96px; } }
+.legal-page { max-width: 760px; padding-bottom: 64px; }
+.legal-page h1 { font-size: 34px; margin: 24px 0 6px; }
+.legal-page h2 { font-size: 20px; margin: 28px 0 8px; text-align: left; }
+.legal-page li { margin: 6px 0; }
+.legal-page a, footer a, .cabinet-foot a { color: var(--violet); }
+.cabinet-foot { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0 48px; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--bad); cursor: pointer; text-decoration: underline; }

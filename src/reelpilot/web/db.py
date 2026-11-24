@@ -183,6 +183,13 @@ class Database:
     def accounts_for(self, user_id: int):
         return self.query("SELECT platform, name FROM accounts WHERE user_id = ?", (user_id,))
 
+    def delete_user(self, user_id: int) -> None:
+        """Erase everything we store about a user (posts, jobs, linked accounts, events)."""
+        with self._lock, self._conn:
+            for table in ("posts", "jobs", "accounts", "events"):
+                self._conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+            self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
     def delete_account(self, user_id: int, platform: str) -> None:
         self.execute("DELETE FROM accounts WHERE user_id = ? AND platform = ?", (user_id, platform))
 

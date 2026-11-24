@@ -38,6 +38,8 @@ class Settings:
     instagram_app_secret: str | None = None
     instagram_api_version: str = ""
     youtube_api_key: str | None = None   # YouTube Data API key for trend analytics (no OAuth needed)
+    operator_name: str = "ReelPilot"     # who runs the service, shown on legal pages
+    support_email: str = ""
 
     def redirect_uri(self, platform: str) -> str:
         return f"{self.public_url.rstrip('/')}/oauth/{platform}/callback"
@@ -55,7 +57,9 @@ class Settings:
             data_dir=data_dir,
             secret_key=_secret_key(data_dir),
             max_upload_mb=int(os.environ.get("MAX_UPLOAD_MB", 500)),
-            secure_cookies=os.environ.get("SECURE_COOKIES", "0") == "1",
+            # cookies are HTTPS-only whenever the site is served over HTTPS
+            secure_cookies=os.environ.get(
+                "SECURE_COOKIES", "1" if os.environ.get("PUBLIC_URL", "").startswith("https://") else "0") == "1",
             webhook_secret=os.environ.get("LEMON_WEBHOOK_SECRET"),
             checkout_urls=checkout,
             variant_plans=variants,
@@ -66,4 +70,6 @@ class Settings:
             instagram_app_secret=os.environ.get("INSTAGRAM_APP_SECRET"),
             instagram_api_version=os.environ.get("INSTAGRAM_API_VERSION", ""),
             youtube_api_key=os.environ.get("YOUTUBE_API_KEY"),
+            operator_name=os.environ.get("OPERATOR_NAME", "ReelPilot"),
+            support_email=os.environ.get("SUPPORT_EMAIL", ""),
         )

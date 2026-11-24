@@ -343,3 +343,13 @@ flashFromUrl();
 refreshMe().then(async (ok) => { if (ok) { await loadAccounts(); loadJobs(); } });
 
 mountStyleCarousel(document.getElementById("style-carousel"), { selectable: true });
+
+$("delete-me").addEventListener("click", async () => {
+  if (!confirm("Удалить аккаунт навсегда? Все ваши видео, ролики и подключённые соцсети будут стёрты без возможности восстановления.")) return;
+  try {
+    await api("/api/me", { method: "DELETE" });
+    location.href = "/";
+  } catch (e) {
+    alert(e.message);
+  }
+});

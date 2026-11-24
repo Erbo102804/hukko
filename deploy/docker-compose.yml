@@ -1,0 +1,35 @@
+# ReelPilot on one server: the app + Caddy (automatic HTTPS from Let's Encrypt).
+# Run from this folder:  docker compose up -d --build
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    env_file: .env
+    environment:
+      FORWARDED_ALLOW_IPS: "*"   # only Caddy can reach the app on this private network
+    volumes:
+      - reelpilot-data:/data     # database, uploads, rendered reels, Whisper models
+    restart: unless-stopped
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2.8.4
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  reelpilot-data:
+  caddy-data:
+  caddy-config:
