@@ -73,3 +73,27 @@ class Settings:
             operator_name=os.environ.get("OPERATOR_NAME", "ReelPilot"),
             support_email=os.environ.get("SUPPORT_EMAIL", ""),
         )
+
+
+ENV_FILE = Path(__file__).resolve().parents[3] / ".env"   # repo root; git-ignored
+
+
+def load_env_file(path: Path = ENV_FILE) -> list[str]:
+    """Load KEY=VALUE lines into os.environ without overriding what is already set.
+
+    Lets local runs keep API keys in a private file instead of the shell profile.
+    Returns the names that were loaded (never the values).
+    """
+    loaded = []
+    if not path.is_file():
+        return loaded
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip().removeprefix("export ").strip(), value.strip().strip("'\"")
+        if key.isidentifier() and value and key not in os.environ:
+            os.environ[key] = value
+            loaded.append(key)
+    return loaded

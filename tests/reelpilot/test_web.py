@@ -193,3 +193,15 @@ def test_secure_cookies_default_on_https(monkeypatch, tmp_path):
     assert Settings.from_env().secure_cookies is True
     monkeypatch.setenv("PUBLIC_URL", "http://localhost:8000")
     assert Settings.from_env().secure_cookies is False
+
+
+def test_env_file_loads_without_overriding(tmp_path, monkeypatch):
+    from reelpilot.web.config import load_env_file
+    env = tmp_path / ".env"
+    env.write_text("# comment\nRP_TEST_A=one\nexport RP_TEST_B='two'\nRP_TEST_C=keep\nbad line\n")
+    monkeypatch.delenv("RP_TEST_A", raising=False)
+    monkeypatch.delenv("RP_TEST_B", raising=False)
+    monkeypatch.setenv("RP_TEST_C", "shell")
+    assert load_env_file(env) == ["RP_TEST_A", "RP_TEST_B"]
+    import os
+    assert os.environ["RP_TEST_B"] == "two" and os.environ["RP_TEST_C"] == "shell"

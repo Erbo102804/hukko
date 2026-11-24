@@ -11,7 +11,7 @@ from reelpilot.engine.hook import ClaudeHookPicker
 from reelpilot.engine.transcribe import WhisperTranscriber
 
 from .app import create_app
-from .config import Settings
+from .config import Settings, load_env_file
 from .coach import ClaudeCoach
 from .instagram import Instagram
 from .viral import YouTubeTrends
@@ -22,6 +22,8 @@ from .youtube import YouTube
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs may carry tokens
+    if loaded := load_env_file():
+        logging.info("Ключи из .env: %s", ", ".join(loaded))
     settings = Settings.from_env()
     picker = director = coach = None
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
