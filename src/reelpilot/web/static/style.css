@@ -316,3 +316,8 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 #d8ff3e99; } 100% { box-shadow: 0 0 0 18px #d8ff3e00; } }
 @media (max-width: 600px) { .onb-steps li { grid-template-columns: 28px 1fr; } .onb-steps li .btn { grid-column: 2; justify-self: start; } }
 .onb-head .linklike { color: var(--muted); }
+.help-link { display: inline-block; margin: 8px 0 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--violet); cursor: pointer; text-decoration: underline; }
+.video-dialog { padding: 0; border: 0; border-radius: 20px; background: #000; max-width: min(92vw, 380px); overflow: visible; }
+.video-dialog::backdrop { background: #000000c8; }
+.video-dialog video { display: block; width: 100%; aspect-ratio: 9/16; border-radius: 20px; }
+.video-close { position: absolute; top: -14px; right: -14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 900; cursor: pointer; }

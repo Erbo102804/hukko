@@ -177,7 +177,9 @@ function platformSection(key, j, r) {
 }
 
 function publishBlock(j, r) {
+  const needsConnect = Object.keys(PLATFORMS).some((k) => accounts[k]?.available && !accounts[k]?.connected);
   return `<p style="margin:18px 0 0;font-size:17px"><b>Куда публикуем?</b></p>` +
+    (needsConnect ? `<button class="help-link" type="button" data-help-video="connect-socials">▶ Как подключить соцсети · 1 мин</button>` : "") +
     Object.keys(PLATFORMS).map((k) => platformSection(k, j, r)).join("");
 }
 

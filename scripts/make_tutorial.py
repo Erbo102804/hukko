@@ -1,12 +1,13 @@
-"""Build the 'How ReelPilot works' onboarding video from cabinet screenshots + a voiceover.
+"""Build the onboarding videos from cabinet screenshots, drawn panels and a voiceover.
 
-    src/reelpilot/.venv/bin/python scripts/make_tutorial.py <folder with s1.jpg … s7.jpg>
+    src/reelpilot/.venv/bin/python scripts/make_tutorial.py how-it-works <folder with screenshots>
+    src/reelpilot/.venv/bin/python scripts/make_tutorial.py connect-socials <folder with screenshots>
 
 Each scene: step title on top, a cropped screenshot below with a slow push-in, and a
 spoken line (free Microsoft Edge neural voice
 `ru-RU-SvetlanaNeural` via edge-tts, falling back to macOS `say`). Swap in a real voice later by putting
-v1.m4a … v7.m4a next to the screenshots: they are used instead of `say`.
-Writes src/reelpilot/web/static/tutorial/how-it-works.mp4 and .webp (poster).
+<folder>/<tutorial>/v1.m4a … vN.m4a: they are used instead of the synthetic voice.
+Writes src/reelpilot/web/static/tutorial/<tutorial>.mp4 and .webp (poster).
 """
 from __future__ import annotations
 
@@ -27,30 +28,76 @@ FONT = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 TEXT = "/System/Library/Fonts/HelveticaNeue.ttc"
 ACCENT, VIOLET = (216, 255, 62), (169, 152, 255)
 
-# (crop box on a 1470x745 screenshot, step label, title, spoken line)
-SCENES = [
-    ((110, 190, 690, 625), "", "Монтаж без монтажёра",
-     "Привет! Это РилПайлот. Он сам монтирует ваши видео. Покажу, как пользоваться, меньше чем за минуту."),
-    ((250, 80, 930, 545), "Шаг 1", "Выберите стиль",
-     "Шаг первый. Выберите стиль монтажа: листайте живые примеры и нажмите на тот, что нравится."),
-    ((420, 300, 1050, 530), "Шаг 2", "Загрузите видео",
-     "Шаг второй. Загрузите видео, снятое на телефон. Просто перетащите файл."),
-    ((250, 25, 930, 385), "Шаг 3", "Получите ролик",
-     "Через пару минут ролик готов: паузы и оговорки вырезаны, есть субтитры, хук и подпись с хэштегами."),
-    ((448, 0, 1000, 445), "Шаг 4", "Опубликуйте",
-     "Шаг четвёртый. Подключите Ютуб или Инстаграм и публикуйте одной кнопкой."),
-    ((250, 315, 900, 640), "Шаг 5", "Узнайте, что снимать",
-     "Во вкладке «Мои идеи» искусственный интеллект изучит ваши ролики и расскажет, что у вас заходит."),
-    ((250, 40, 900, 340), "", "10 идей со сценариями",
-     "И предложит десять идей со сценарием. Нажмите «Снять это» — и вперёд!"),
-]
+def shot(file, box, label, title, line):
+    return {"shot": file, "box": box, "label": label, "title": title, "line": line}
+
+
+def card(heading, lines, label, title, line, button="", kind="window"):
+    """A drawn panel: a simplified sign-in window ("window") or a numbered checklist ("steps")."""
+    return {"card": {"heading": heading, "lines": lines, "button": button, "kind": kind},
+            "label": label, "title": title, "line": line}
+
+
+TUTORIALS = {
+    # screenshots s1..s7: landing, styles, upload, finished reel, publish, profile, ideas
+    "how-it-works": [
+        shot("s1.jpg", (110, 190, 690, 625), "", "Монтаж без монтажёра",
+             "Привет! Это РилПайлот. Он сам монтирует ваши видео. Покажу, как пользоваться, меньше чем за минуту."),
+        shot("s2.jpg", (250, 80, 930, 545), "Шаг 1", "Выберите стиль",
+             "Шаг первый. Выберите стиль монтажа: листайте живые примеры и нажмите на тот, что нравится."),
+        shot("s3.jpg", (420, 300, 1050, 530), "Шаг 2", "Загрузите видео",
+             "Шаг второй. Загрузите видео, снятое на телефон. Просто перетащите файл."),
+        shot("s4.jpg", (250, 25, 930, 385), "Шаг 3", "Получите ролик",
+             "Через пару минут ролик готов: паузы и оговорки вырезаны, есть субтитры, хук и подпись с хэштегами."),
+        shot("s5.jpg", (448, 0, 1000, 445), "Шаг 4", "Опубликуйте",
+             "Шаг четвёртый. Подключите Ютуб или Инстаграм и публикуйте одной кнопкой."),
+        shot("s6.jpg", (250, 315, 900, 640), "Шаг 5", "Узнайте, что снимать",
+             "Во вкладке «Мои идеи» искусственный интеллект изучит ваши ролики и расскажет, что у вас заходит."),
+        shot("s7.jpg", (250, 40, 900, 340), "", "10 идей со сценариями",
+             "И предложит десять идей со сценарием. Нажмите «Снять это» — и вперёд!"),
+    ],
+    # screenshots: connect.jpg (publish block with "Подключить" buttons), connected.jpg (YouTube connected)
+    "connect-socials": [
+        card("Публикация одной кнопкой", ["YouTube Shorts", "Instagram Reels", "TikTok"], "", "Подключите соцсети",
+             "Покажу, как подключить Ютуб, Инстаграм и ТикТок, чтобы публиковать ролики прямо из РилПайлот.",
+             kind="steps"),
+        shot("connect.jpg", (440, 370, 1000, 690), "Шаг 1", "Откройте ролик",
+             "Откройте готовый ролик в разделе «Мои ролики». Внизу карточки есть блок «Куда публикуем?» с кнопками «Подключить»."),
+        card("Вход через Google", ["Выберите аккаунт Google,", "к которому привязан ваш канал", "",
+                                   "ReelPilot просит доступ:", "• публиковать видео на канал", "• видеть название канала"],
+             "YouTube", "Нажмите «Разрешить»",
+             "Нажмите «Подключить Ютуб-канал». Откроется окно Гугл: выберите аккаунт, где ваш канал, и нажмите «Разрешить». "
+             "Пароль вводится только на сайте Гугл, мы его не видим.", button="Разрешить"),
+        shot("connected.jpg", (448, 40, 1000, 440), "YouTube", "Канал подключён",
+             "Вы вернётесь в кабинет, и рядом появится название канала. Проверьте название ролика и нажмите «Опубликовать»."),
+        card("Instagram: тип аккаунта", ["Профиль, затем меню (три полоски)", "«Тип аккаунта и инструменты»",
+                                         "«Переключиться на профессиональный»", "Выберите «Автор»"],
+             "Instagram", "Нужен проф. аккаунт",
+             "Для Инстаграма нужен профессиональный аккаунт, это бесплатно. В приложении Инстаграм откройте меню, "
+             "«Тип аккаунта и инструменты» и переключитесь на профессиональный аккаунт автора.", kind="steps"),
+        card("Вход через Instagram", ["Войдите в свой Instagram", "", "ReelPilot просит доступ:",
+                                      "• публиковать Reels", "• видеть имя аккаунта"],
+             "Instagram", "Разрешите доступ",
+             "Затем в кабинете нажмите «Подключить Инстаграм», войдите и разрешите доступ.", button="Разрешить"),
+        card("Вход через TikTok", ["Войдите в свой TikTok", "", "Перед публикацией выберите:",
+                                   "• кто увидит ролик", "• комментарии и дуэты", "• согласие с правилами TikTok"],
+             "TikTok", "Авторизуйте TikTok",
+             "С ТикТоком так же: нажмите «Подключить ТикТок» и авторизуйтесь. Перед публикацией выберите, кто увидит ролик, "
+             "и подтвердите согласие.", button="Авторизовать"),
+        card("Безопасно", ["Пароль вводите только на сайте соцсети", "Мы публикуем только по вашей кнопке",
+                           "Отключить можно в любой момент"],
+             "", "Вы всё контролируете",
+             "Мы публикуем только по вашей кнопке. Отключить соцсеть можно в любой момент кнопкой «отключить». Готово!",
+             kind="steps"),
+    ],
+}
 
 
 def font(path: str, size: int, index: int = 0):
     return ImageFont.truetype(path, size, index=index)
 
 
-def frame(shot: Path, box, label: str, title: str) -> Image.Image:
+def frame(folder: Path, scene: dict) -> Image.Image:
     bg = Image.new("RGB", (W, H), (11, 10, 16))
     glow = Image.new("RGB", (W, H), (0, 0, 0))
     ImageDraw.Draw(glow).ellipse((-200, 900, W + 200, 2300), fill=(70, 40, 140))
@@ -61,15 +108,18 @@ def frame(shot: Path, box, label: str, title: str) -> Image.Image:
     d.text((150, 92), "Reel", font=font(FONT, 46), fill="white")
     d.text((150 + d.textlength("Reel", font=font(FONT, 46)), 92), "Pilot", font=font(FONT, 46), fill=ACCENT)
     y = 250
-    if label:
-        d.text((70, y), label.upper(), font=font(TEXT, 40, 1), fill=VIOLET)
+    if scene["label"]:
+        d.text((70, y), scene["label"].upper(), font=font(TEXT, 40, 1), fill=VIOLET)
         y += 64
     size = 92
-    while d.textlength(title, font=font(FONT, size)) > W - 140:
+    while d.textlength(scene["title"], font=font(FONT, size)) > W - 140:
         size -= 4
-    d.text((70, y), title, font=font(FONT, size), fill="white")
+    d.text((70, y), scene["title"], font=font(FONT, size), fill="white")
+    if "card" in scene:
+        draw_card(d, scene["card"])
+        return bg
 
-    shot_img = Image.open(shot).convert("RGB").crop(box)
+    shot_img = Image.open(folder / scene["shot"]).convert("RGB").crop(scene["box"])
     scale = (W - 100) / shot_img.width
     shot_img = shot_img.resize((W - 100, round(shot_img.height * scale)), Image.LANCZOS)
     max_h = H - 620
@@ -81,6 +131,46 @@ def frame(shot: Path, box, label: str, title: str) -> Image.Image:
     d.rounded_rectangle((46, top - 4, 54 + shot_img.width, top + shot_img.height + 4), 32, outline=(74, 61, 114), width=4)
     bg.paste(shot_img, (50, top), mask)
     return bg
+
+
+def fitted(d: ImageDraw.ImageDraw, text: str, path: str, size: int, width: int, index: int = 0):
+    """Largest font (down to 60% of `size`) that fits `width`."""
+    f = font(path, size, index)
+    while d.textlength(text, font=f) > width and size > 24:
+        size -= 2
+        f = font(path, size, index)
+    return f
+
+
+def draw_card(d: ImageDraw.ImageDraw, c: dict) -> None:
+    """Neutral schematic panel (no third-party logos): a sign-in window or a checklist."""
+    x0, x1, top = 90, W - 90, 600
+    rows = [l for l in c["lines"]]
+    height = 150 + 78 * len(rows) + (150 if c["button"] else 40)
+    if c["kind"] == "window":
+        d.rounded_rectangle((x0, top, x1, top + height), 36, fill=(246, 244, 251))
+        d.rounded_rectangle((x0, top, x1, top + 90), 36, fill=(226, 222, 240))
+        d.rectangle((x0, top + 50, x1, top + 90), fill=(226, 222, 240))
+        for i, col in enumerate([(255, 95, 87), (254, 188, 46), (40, 200, 64)]):
+            d.ellipse((x0 + 34 + i * 40, top + 30, x0 + 58 + i * 40, top + 54), fill=col)
+        d.text((x0 + 60, top + 120), c["heading"], font=fitted(d, c["heading"], FONT, 52, x1 - x0 - 120), fill=(25, 22, 35))
+        y = top + 210
+        for line in rows:
+            d.text((x0 + 60, y), line, font=fitted(d, line, TEXT, 42, x1 - x0 - 120), fill=(60, 56, 75))
+            y += 78
+        if c["button"]:
+            bw = d.textlength(c["button"], font=font(TEXT, 46, 1)) + 120
+            d.rounded_rectangle((x1 - 60 - bw, y + 20, x1 - 60, y + 120), 50, fill=(108, 86, 230))
+            d.text((x1 - 60 - bw + 60, y + 44), c["button"], font=font(TEXT, 46, 1), fill="white")
+    else:
+        d.rounded_rectangle((x0, top, x1, top + height), 36, fill=(24, 20, 34), outline=(74, 61, 114), width=4)
+        d.text((x0 + 60, top + 60), c["heading"], font=fitted(d, c["heading"], FONT, 50, x1 - x0 - 120), fill=ACCENT)
+        y = top + 160
+        for n, line in enumerate(rows, 1):
+            d.ellipse((x0 + 60, y - 4, x0 + 116, y + 52), fill=VIOLET)
+            d.text((x0 + 88, y + 24), str(n), font=font(FONT, 34), fill=(17, 17, 17), anchor="mm")
+            d.text((x0 + 140, y), line, font=fitted(d, line, TEXT, 44, x1 - x0 - 200, 1), fill="white")
+            y += 78
 
 
 VOICE = os.environ.get("TUTORIAL_VOICE", "ru-RU-SvetlanaNeural")  # free Microsoft Edge neural voice
@@ -121,18 +211,18 @@ def duration(path: Path) -> float:
 
 
 def main() -> int:
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    if not folder or not folder.is_dir():
+    if len(sys.argv) != 3 or sys.argv[1] not in TUTORIALS or not Path(sys.argv[2]).is_dir():
         print(__doc__)
         return 2
+    name, folder = sys.argv[1], Path(sys.argv[2])
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         parts = []
-        for n, (box, label, title, line) in enumerate(SCENES, 1):
+        for n, scene in enumerate(TUTORIALS[name], 1):
             img = tmp / f"f{n}.png"
-            frame(folder / f"s{n}.jpg", box, label, title).save(img)
-            audio = voice(line, folder, n, tmp)
+            frame(folder, scene).save(img)
+            audio = voice(scene["line"], folder / name, n, tmp)
             secs = duration(audio) + 0.5
             part = tmp / f"p{n}.mp4"
             frames = int(secs * 30)
@@ -151,13 +241,13 @@ def main() -> int:
                         "-c", "copy", str(full)], check=True)
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(full), "-vf", "scale=540:960",
                         "-af", "loudnorm=I=-16:TP=-1.5", "-c:v", "libx264", "-crf", "26", "-preset", "slow",
-                        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(OUT / "how-it-works.mp4")],
+                        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(OUT / f"{name}.mp4")],
                        check=True)
         poster = tmp / "poster.png"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "1", "-i", str(OUT / "how-it-works.mp4"),
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "1", "-i", str(OUT / f"{name}.mp4"),
                         "-frames:v", "1", str(poster)], check=True)
-        Image.open(poster).save(OUT / "how-it-works.webp", quality=80)
-    print("✓", OUT / "how-it-works.mp4", f"{duration(OUT / 'how-it-works.mp4'):.1f} s")
+        Image.open(poster).save(OUT / f"{name}.webp", quality=80)
+    print("✓", OUT / f"{name}.mp4", f"{duration(OUT / f'{name}.mp4'):.1f} s")
     return 0
 
 

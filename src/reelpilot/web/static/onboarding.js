@@ -12,7 +12,7 @@
     { key: "style", title: "Выберите стиль монтажа", text: "Листайте живые примеры и нажмите на тот, что нравится. Стиль можно менять для каждого видео.", go: "upload-card", label: "К стилям" },
     { key: "uploaded", title: "Загрузите своё видео", text: "Снятое на телефон, до 3 минут, где вы говорите в камеру. Перетащите файл или нажмите на поле загрузки.", go: "drop", label: "Загрузить" },
     { key: "done", title: "Получите готовый ролик", text: "Через 1–3 минуты: паузы и оговорки вырезаны, субтитры, наезды камеры и хук в начале. Посмотрите и скачайте.", go: "library", label: "Мои ролики" },
-    { key: "social", title: "Подключите соцсеть (по желанию)", text: "В карточке готового ролика нажмите «Подключить» — и публикуйте в YouTube, Instagram или TikTok одной кнопкой.", go: "library", label: "Показать", optional: true },
+    { key: "social", title: "Подключите соцсеть (по желанию)", text: "В карточке готового ролика нажмите «Подключить» — и публикуйте в YouTube, Instagram или TikTok одной кнопкой.", video: "connect-socials", label: "▶ Как подключить", optional: true },
     { key: "ideas", title: "Узнайте, что снимать дальше", text: "Во вкладке «Мои идеи» ИИ изучит ваши ролики и предложит 10 идей со сценариями.", go: "ideas", label: "Мои идеи", tab: "mine" },
   ];
 
@@ -62,7 +62,8 @@
     const b = e.target.closest("[data-go]");
     if (!b) return;
     const s = STEPS[+b.dataset.go];
-    highlight(s.go, s.tab);
+    if (s.video) window.rpShowVideo(s.video);
+    else highlight(s.go, s.tab);
   });
   $("onb-hide").addEventListener("click", () => { store.set("rp_onb_hidden", "1"); box.hidden = true; });
   $("onb-video-btn").addEventListener("click", () => {
@@ -70,6 +71,27 @@
     wrap.hidden = !wrap.hidden;
     const v = wrap.querySelector("video");
     if (!wrap.hidden) v.play().catch(() => {}); else v.pause();
+  });
+
+  // video tutorials open in a dialog: rpShowVideo("connect-socials") plays /static/tutorial/connect-socials.mp4
+  const dialog = document.createElement("dialog");
+  dialog.className = "video-dialog";
+  dialog.innerHTML = `<button type="button" class="video-close" aria-label="Закрыть">✕</button><video controls playsinline></video>`;
+  document.body.append(dialog);
+  const player = dialog.querySelector("video");
+  window.rpShowVideo = (name) => {
+    if (!/^[a-z-]+$/.test(name)) return;
+    player.src = `/static/tutorial/${name}.mp4`;
+    player.poster = `/static/tutorial/${name}.webp`;
+    dialog.showModal();
+    player.play().catch(() => {});
+  };
+  dialog.querySelector(".video-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => player.pause());
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-help-video]");
+    if (b) window.rpShowVideo(b.dataset.helpVideo);
   });
 
   // tick steps off as the creator works
