@@ -3,13 +3,17 @@
     src/reelpilot/.venv/bin/python scripts/make_tutorial.py <folder with s1.jpg … s7.jpg>
 
 Each scene: step title on top, a cropped screenshot below with a slow push-in, and a
-spoken line (macOS `say`, voice Milena). Swap in a real voice later by putting
+spoken line (free Microsoft Edge neural voice
+`ru-RU-SvetlanaNeural` via edge-tts, falling back to macOS `say`). Swap in a real voice later by putting
 v1.m4a … v7.m4a next to the screenshots: they are used instead of `say`.
 Writes src/reelpilot/web/static/tutorial/how-it-works.mp4 and .webp (poster).
 """
 from __future__ import annotations
 
+import asyncio
+import os
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -26,7 +30,7 @@ ACCENT, VIOLET = (216, 255, 62), (169, 152, 255)
 # (crop box on a 1470x745 screenshot, step label, title, spoken line)
 SCENES = [
     ((110, 190, 690, 625), "", "Монтаж без монтажёра",
-     "Привет! Это РилПайлот. Он сам монтирует ваши видео. Покажу, как пользоваться, за сорок секунд."),
+     "Привет! Это РилПайлот. Он сам монтирует ваши видео. Покажу, как пользоваться, меньше чем за минуту."),
     ((250, 80, 930, 545), "Шаг 1", "Выберите стиль",
      "Шаг первый. Выберите стиль монтажа: листайте живые примеры и нажмите на тот, что нравится."),
     ((420, 300, 1050, 530), "Шаг 2", "Загрузите видео",
@@ -79,10 +83,33 @@ def frame(shot: Path, box, label: str, title: str) -> Image.Image:
     return bg
 
 
+VOICE = os.environ.get("TUTORIAL_VOICE", "ru-RU-SvetlanaNeural")  # free Microsoft Edge neural voice
+
+
+def neural(text: str, out: Path) -> bool:
+    """Free Edge neural TTS (no key). Returns False if the service is unavailable."""
+    try:
+        import edge_tts
+    except ImportError:
+        return False
+    for attempt in range(3):
+        try:
+            asyncio.run(edge_tts.Communicate(text, VOICE, rate="+6%").save(str(out)))
+            if out.stat().st_size > 1000:
+                return True
+        except Exception:  # transient "no audio received" happens; retry, then fall back
+            time.sleep(1 + attempt)
+    return False
+
+
 def voice(text: str, folder: Path, n: int, tmp: Path) -> Path:
     custom = folder / f"v{n}.m4a"
     if custom.exists():
         return custom
+    out = tmp / f"v{n}.mp3"
+    if neural(text, out):
+        return out
+    print(f"  сцена {n}: нейроголос недоступен, использую голос macOS")
     out = tmp / f"v{n}.aiff"
     subprocess.run(["say", "-v", "Milena", "-r", "178", "-o", str(out), text], check=True)
     return out
