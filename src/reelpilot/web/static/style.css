@@ -323,3 +323,10 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 .video-close { position: absolute; top: -14px; right: -14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 900; cursor: pointer; }
 .connect-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .connect-row .help-link { margin: 0; }
+.parts { margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); }
+.parts p { margin: 0 0 8px; }
+.parts ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 6px; }
+.parts li { display: flex; justify-content: space-between; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.part-tools { display: flex; gap: 4px; flex-shrink: 0; }
+.icon-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+.icon-btn:disabled { opacity: .35; cursor: default; }

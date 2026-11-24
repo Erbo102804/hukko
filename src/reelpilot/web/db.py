@@ -81,6 +81,7 @@ MIGRATIONS = [
     ("jobs", "edit_style", "TEXT NOT NULL DEFAULT 'classic'"),
     ("accounts", "external_id", "TEXT"),
     ("posts", "options", "TEXT NOT NULL DEFAULT '{}'"),
+    ("jobs", "parts", "TEXT NOT NULL DEFAULT '[]'"),   # several uploaded clips, joined before editing
 ]
 
 
@@ -137,10 +138,11 @@ class Database:
     def create_job(self, job: dict) -> None:
         now = time.time()
         self.execute(
-            "INSERT INTO jobs (id, user_id, status, source_name, input_path, output_path,"
-            " language, edit_style, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO jobs (id, user_id, status, source_name, input_path, output_path, parts,"
+            " language, edit_style, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)",
             (job["id"], job["user_id"], job["source_name"], job["input_path"],
-             job["output_path"], job.get("language"), job.get("edit_style", "classic"), now, now),
+             job["output_path"], json.dumps(job.get("parts", [])), job.get("language"),
+             job.get("edit_style", "classic"), now, now),
         )
 
     def update_job(self, job_id: str, **fields: Any) -> None:

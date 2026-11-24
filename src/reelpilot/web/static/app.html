@@ -108,9 +108,9 @@
       <div class="shoot-tip" id="shoot-tip" hidden></div>
       <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
         <span class="upload-glyph" aria-hidden="true">↥</span>
-        <strong>Перетащите видео сюда</strong>
+        <strong>Перетащите видео сюда — можно несколько файлов</strong>
         <span class="muted">или нажмите, чтобы выбрать файл (MP4, MOV, MKV, WebM)</span>
-        <input type="file" id="file" accept="video/*" hidden>
+        <input type="file" id="file" accept="video/*" multiple hidden>
       </div>
       <div class="row" style="margin-top:14px">
         <label for="lang" style="margin:0">Язык речи</label>
@@ -120,6 +120,15 @@
           <option value="ky">Кыргызча</option><option value="kk">Қазақша</option>
           <option value="uz">O‘zbek</option><option value="uk">Українська</option>
         </select>
+      </div>
+      <div class="parts" id="parts" hidden>
+        <p><b>Склеим в один ролик в таком порядке</b> <span class="muted">— стрелками поменяйте порядок</span></p>
+        <ol id="parts-list"></ol>
+        <div class="row">
+          <button class="btn primary" type="button" id="parts-go">Склеить и смонтировать</button>
+          <button class="btn" type="button" id="parts-add">+ Добавить файлы</button>
+          <button class="linklike muted" type="button" id="parts-cancel">Отмена</button>
+        </div>
       </div>
       <div class="bar" id="bar" hidden><i></i></div>
       <div class="err" id="upErr" role="status"></div>

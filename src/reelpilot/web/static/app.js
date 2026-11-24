@@ -90,15 +90,58 @@ drop.addEventListener("keydown", (event) => {
     $("file").click();
   }
 });
-$("file").addEventListener("change", () => $("file").files[0] && upload($("file").files[0]));
+$("file").addEventListener("change", () => { pick([...$("file").files]); $("file").value = ""; });
 ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
+drop.addEventListener("drop", (e) => pick([...e.dataTransfer.files]));
 
-function upload(file) {
+// Several clips (takes, angles) are joined into one reel in the order the creator sets.
+const MAX_PARTS = 10;
+let parts = [];
+
+function pick(files) {
+  files = files.filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm|avi)$/i.test(f.name));
+  if (!files.length) return;
+  if (!parts.length && files.length === 1) { upload(files); return; }
+  parts = [...parts, ...files].slice(0, MAX_PARTS);
+  renderParts();
+}
+
+function renderParts() {
+  $("parts").hidden = parts.length === 0;
+  const mb = (b) => `${(b / 1048576).toFixed(1)} МБ`;
+  $("parts-list").innerHTML = parts.map((f, i) => `<li>
+    <span>${esc(f.name)} <span class="muted">· ${mb(f.size)}</span></span>
+    <span class="part-tools">
+      <button type="button" class="icon-btn" data-move="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="Выше">↑</button>
+      <button type="button" class="icon-btn" data-move="${i}:1" ${i === parts.length - 1 ? "disabled" : ""} aria-label="Ниже">↓</button>
+      <button type="button" class="icon-btn" data-remove="${i}" aria-label="Убрать">✕</button>
+    </span></li>`).join("");
+  $("parts-go").textContent = `Склеить ${parts.length} ${parts.length < 5 ? "файла" : "файлов"} и смонтировать`;
+  $("parts-go").disabled = parts.length < 1;
+  $("parts-add").hidden = parts.length >= MAX_PARTS;
+}
+
+$("parts-list").addEventListener("click", (e) => {
+  const mv = e.target.closest("[data-move]");
+  const rm = e.target.closest("[data-remove]");
+  if (mv) {
+    const [i, d] = mv.dataset.move.split(":").map(Number);
+    [parts[i], parts[i + d]] = [parts[i + d], parts[i]];
+  } else if (rm) {
+    parts.splice(+rm.dataset.remove, 1);
+  } else return;
+  renderParts();
+});
+$("parts-add").addEventListener("click", () => $("file").click());
+$("parts-cancel").addEventListener("click", () => { parts = []; renderParts(); });
+$("parts-go").addEventListener("click", () => { upload(parts); parts = []; renderParts(); });
+
+function upload(files) {
   $("upErr").textContent = "";
   const form = new FormData();
-  form.append("file", file);
+  if (files.length === 1) form.append("file", files[0]);
+  else files.forEach((f) => form.append("files", f));
   form.append("edit_style", document.querySelector('[name="edit_style"]:checked')?.value || "classic");
   form.append("language", $("lang").value);
   const xhr = new XMLHttpRequest();

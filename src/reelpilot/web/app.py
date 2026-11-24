@@ -37,6 +37,7 @@ STATIC = Path(__file__).parent / "static"
 COOKIE = "rp_session"
 LANGS = {"ru", "en", "uk", "kk", "ky", "uz", "es", "de", "fr", "tr"}
 CHUNK = 1024 * 1024
+MAX_PARTS = 10
 
 
 class Credentials(BaseModel):
@@ -287,14 +288,21 @@ def create_app(settings: Settings, transcriber: Transcriber,
 
     # --- videos ---
     @app.post("/api/videos", status_code=201)
-    def upload(file: UploadFile = File(...), language: str = Form(""), edit_style: str = Form("classic"),
+    def upload(file: UploadFile | None = File(None), files: list[UploadFile] | None = File(None),
+               language: str = Form(""), edit_style: str = Form("classic"),
                user: dict = Depends(current_user)):
+        """One file, or several clips (`files`, in order) that are joined into one reel."""
+        incoming = [f for f in (files or []) if f.filename] or ([file] if file and file.filename else [])
+        if not incoming:
+            raise HTTPException(400, "Выберите видеофайл")
+        if len(incoming) > MAX_PARTS:
+            raise HTTPException(400, f"Можно загрузить до {MAX_PARTS} файлов за раз")
         if billing.usage(db, user)["left"] <= 0:
             raise HTTPException(402, "Лимит видео на этот месяц исчерпан — повысьте тариф")
         if edit_style not in STYLES:
             raise HTTPException(400, "Выберите один из доступных стилей монтажа")
-        suffix = Path(file.filename or "").suffix.lower()
-        if suffix not in ALLOWED_SUFFIXES:
+        suffixes = [Path(f.filename or "").suffix.lower() for f in incoming]
+        if any(s not in ALLOWED_SUFFIXES for s in suffixes):
             raise HTTPException(400, f"Формат не поддерживается. Можно: {', '.join(sorted(ALLOWED_SUFFIXES))}")
         lang = language.strip().lower() or None
         if lang is not None and lang not in LANGS:
@@ -303,20 +311,26 @@ def create_app(settings: Settings, transcriber: Transcriber,
         job_id = uuid.uuid4().hex
         folder = uploads / str(user["id"]) / job_id  # server-chosen path, no user input
         folder.mkdir(parents=True)
-        source = folder / f"source{suffix}"
-        limit, size = settings.max_upload_mb * CHUNK, 0
-        with source.open("wb") as out:
-            while chunk := file.file.read(CHUNK):
-                size += len(chunk)
-                if size > limit:
-                    out.close()
-                    source.unlink()
-                    folder.rmdir()
-                    raise HTTPException(413, f"Файл больше {settings.max_upload_mb} МБ")
-                out.write(chunk)
+        limit, size = settings.max_upload_mb * CHUNK, 0   # the limit covers all clips together
+        saved: list[Path] = []
+        for n, (f, suffix) in enumerate(zip(incoming, suffixes)):
+            target = folder / (f"source{suffix}" if len(incoming) == 1 else f"part_{n:02d}{suffix}")
+            with target.open("wb") as out:
+                while chunk := f.file.read(CHUNK):
+                    size += len(chunk)
+                    if size > limit:
+                        out.close()
+                        shutil.rmtree(folder, ignore_errors=True)
+                        raise HTTPException(413, f"Файлы больше {settings.max_upload_mb} МБ вместе")
+                    out.write(chunk)
+            saved.append(target)
 
-        db.create_job({"id": job_id, "user_id": user["id"], "source_name": _display_name(file.filename),
-                       "input_path": str(source), "output_path": str(folder / "reel.mp4"),
+        names = [_display_name(f.filename) for f in incoming]
+        source_name = names[0] if len(names) == 1 else f"{len(names)} файла: " + ", ".join(names)
+        db.create_job({"id": job_id, "user_id": user["id"], "source_name": source_name[:200],
+                       "input_path": str(saved[0] if len(saved) == 1 else folder / "source.mp4"),
+                       "parts": [str(p) for p in saved] if len(saved) > 1 else [],
+                       "output_path": str(folder / "reel.mp4"),
                        "language": lang, "edit_style": edit_style})
         worker.submit(job_id)
         return job_view(db.job(job_id))

@@ -7,6 +7,7 @@ import queue
 import threading
 from pathlib import Path
 
+from reelpilot.engine.clips import join_clips
 from reelpilot.engine.director import Director
 from reelpilot.engine.hook import HookPicker
 from reelpilot.engine.styles import STYLES
@@ -65,6 +66,9 @@ class Worker(QueueWorker):
             return
         self.db.update_job(job_id, status="processing", stage="Начинаю…", error=None)
         try:
+            parts = [Path(p) for p in json.loads(job.get("parts") or "[]")]
+            if parts and not Path(job["input_path"]).exists():
+                join_clips(parts, Path(job["input_path"]), log=lambda m: self.db.update_job(job_id, stage=m))
             result = edit_video(
                 Path(job["input_path"]),
                 Path(job["output_path"]),
