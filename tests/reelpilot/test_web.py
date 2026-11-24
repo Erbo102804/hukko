@@ -205,3 +205,16 @@ def test_env_file_loads_without_overriding(tmp_path, monkeypatch):
     assert load_env_file(env) == ["RP_TEST_A", "RP_TEST_B"]
     import os
     assert os.environ["RP_TEST_B"] == "two" and os.environ["RP_TEST_C"] == "shell"
+
+
+def test_scripts_are_revalidated(app):
+    c = TestClient(app)
+    assert c.get("/static/app.js").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in c.get("/static/styles/hormozi.webp").headers
+
+
+def test_pages_version_their_scripts(app):
+    import re as _re
+    html = TestClient(app).get("/app").text
+    assert _re.search(r'src="/static/app\.js\?v=[0-9a-f]{10}"', html)
+    assert _re.search(r'href="/static/style\.css\?v=[0-9a-f]{10}"', html)

@@ -34,6 +34,20 @@
 
   <main id="main" hidden>
     <div class="workspace-intro"><h1>Твоя монтажная</h1><p class="muted">Загрузи исходник и посмотри готовый ролик.</p></div>
+    <section class="card onboarding" id="onboarding" hidden>
+      <div class="onb-head">
+        <div><h2>Первые шаги</h2><p class="muted" id="onb-progress"></p></div>
+        <div class="row">
+          <button class="btn" type="button" id="onb-video-btn">▶ Как это работает · 45 с</button>
+          <button class="linklike muted" type="button" id="onb-hide">Скрыть</button>
+        </div>
+      </div>
+      <div class="onb-video" id="onb-video" hidden>
+        <video src="/static/tutorial/how-it-works.mp4" poster="/static/tutorial/how-it-works.webp" controls playsinline preload="none"></video>
+      </div>
+      <div class="onb-bar"><i id="onb-bar"></i></div>
+      <ol class="onb-steps" id="onb-steps"></ol>
+    </section>
     <section class="trend-panel card" id="ideas">
       <div class="ideas-head">
         <h2>Что снимать сегодня</h2>
@@ -86,7 +100,7 @@
         </div>
       </div>
     </section>
-    <div class="card upload-card">
+    <div class="card upload-card" id="upload-card">
       <fieldset class="style-picker">
         <legend>Стиль монтажа <span class="muted legend-hint">листайте и выбирайте · исходники примеров созданы ИИ</span></legend>
         <div id="style-carousel" class="reel-carousel"></div>
@@ -110,7 +124,7 @@
       <div class="bar" id="bar" hidden><i></i></div>
       <div class="err" id="upErr" role="status"></div>
     </div>
-    <h2 class="library-title">Мои ролики</h2>
+    <h2 class="library-title" id="library">Мои ролики</h2>
     <div class="jobs" id="jobs"></div>
     <footer class="cabinet-foot"><a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/data-deletion">Удаление данных</a> · <button class="linklike" id="delete-me" type="button">Удалить аккаунт</button></footer>
   </main>
@@ -120,5 +134,6 @@
 <script src="/static/trends.js"></script>
 <script src="/static/viral.js"></script>
 <script src="/static/strategy.js"></script>
+<script src="/static/onboarding.js"></script>
 </body>
 </html>

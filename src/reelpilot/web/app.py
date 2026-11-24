@@ -1,6 +1,7 @@
 """HTTP API + static pages for the ReelPilot web cabinet."""
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import shutil
@@ -193,13 +194,23 @@ def create_app(settings: Settings, transcriber: Transcriber,
         return {"channel": channel, "niche": niche, "data": data, "created_at": time.time()}
 
     # --- pages ---
+    def render_page(name: str) -> HTMLResponse:
+        """Serve a page with ?v=<content hash> on its scripts and styles, so a new release is never
+        stuck behind a browser's cached copy of an old file."""
+        def versioned(m: re.Match) -> str:
+            path = STATIC / m.group(2)
+            digest = hashlib.sha1(path.read_bytes()).hexdigest()[:10] if path.is_file() else "0"
+            return f'{m.group(1)}/static/{m.group(2)}?v={digest}"'
+        text = (STATIC / name).read_text()
+        return HTMLResponse(re.sub(r'((?:src|href)=")/static/([\w./-]+\.(?:js|css))"', versioned, text))
+
     @app.get("/", include_in_schema=False)
     def landing():
-        return FileResponse(STATIC / "index.html")
+        return render_page("index.html")
 
     @app.get("/app", include_in_schema=False)
     def cabinet():
-        return FileResponse(STATIC / "app.html")
+        return render_page("app.html")
 
     contact = settings.support_email or "support@" + (urlsplit(settings.public_url).hostname or "localhost")
     legal_values = {"OPERATOR": settings.operator_name, "EMAIL": contact,
@@ -366,6 +377,14 @@ def create_app(settings: Settings, transcriber: Transcriber,
         except ValueError:
             raise HTTPException(400, "Bad JSON")
         return {"result": billing.apply_webhook(db, payload, settings.variant_plans)}
+
+    @app.middleware("http")
+    async def revalidate_code(request: Request, call_next):
+        """Scripts and styles change with every release: make browsers re-check them (cheap 304)."""
+        response = await call_next(request)
+        if request.url.path.startswith("/static/") and request.url.path.endswith((".js", ".css")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

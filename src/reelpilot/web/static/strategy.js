@@ -44,6 +44,7 @@
       const s = await api("/api/strategy", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channel: channel.value.trim(), niche: niche.value }) });
       render(s);
+      document.dispatchEvent(new Event("rp:strategy"));
     } catch (e) {
       status.textContent = e.message;
     } finally {

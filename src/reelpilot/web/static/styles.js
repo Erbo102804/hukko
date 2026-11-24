@@ -87,6 +87,7 @@
       cards.forEach((c) => c.classList.toggle("selected", c === card));
       remember.set(input.value);
       touched = true;
+      document.dispatchEvent(new CustomEvent("rp:style", { detail: input.value }));
     });
     root.addEventListener("change", (e) => {
       if (e.target.name !== inputName) return;

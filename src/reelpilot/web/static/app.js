@@ -210,7 +210,7 @@ function jobCard(j) {
     const caption = r.hook ? `${r.hook.caption}\n\n${tags}` : "";
     body += `<p class="muted">${fmt(r.source_seconds)} → ${fmt(r.output_seconds)} · вырезано пауз: ${r.cuts}</p>`;
     if (caption) body += `<div class="caption">${esc(caption)}</div><button class="btn" data-copy="${esc(caption)}">Скопировать подпись</button> `;
-    body += `<a class="btn" href="/api/videos/${j.id}/file?download=1">Скачать</a>`;
+    body += `<a class="btn" href="/api/videos/${j.id}/file?download=1" data-downloaded>Скачать</a>`;
     body += publishBlock(j, r);
     (r.warnings || []).forEach((w) => { body += `<p class="muted">⚠️ ${esc(w)}</p>`; });
   } else if (j.status === "failed") {
