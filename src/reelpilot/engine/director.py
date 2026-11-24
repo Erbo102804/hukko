@@ -29,7 +29,7 @@ class EditPlan:
 
 
 class Director(Protocol):
-    def __call__(self, words: list[Word]) -> EditPlan: ...
+    def __call__(self, words: list[Word], style=None) -> EditPlan: ...
 
 
 def _norm(text: str) -> str:
@@ -79,7 +79,7 @@ def find_retakes(words: list[Word], window: int = 14, ngram: int = 3) -> list[tu
 
 
 class HeuristicDirector:
-    def __call__(self, words: list[Word]) -> EditPlan:
+    def __call__(self, words: list[Word], style=None) -> EditPlan:
         emphasis, punch, emoji = [], [], {}
         last_punch, last_emoji = -99.0, -99.0
         for i, w in enumerate(words):
@@ -106,6 +106,7 @@ class HeuristicDirector:
 SCHEMA = {
     "type": "object",
     "properties": {
+        "notes": {"type": "string", "description": "2-4 short sentences: topic, tone, where the beats are"},
         "retakes": {"type": "array", "items": {
             "type": "object",
             "properties": {"first": {"type": "integer"}, "last": {"type": "integer"}},
@@ -117,51 +118,118 @@ SCHEMA = {
             "properties": {"word": {"type": "integer"}, "emoji": {"type": "string"}},
             "required": ["word", "emoji"], "additionalProperties": False}},
     },
-    "required": ["retakes", "emphasis", "punch", "emoji"],
+    "required": ["notes", "retakes", "emphasis", "punch", "emoji"],
     "additionalProperties": False,
 }
 
-SYSTEM = """You are an elite short-form video editor (Reels, TikTok, Shorts). You get the
-transcript of a raw talking-head recording, one word per entry as [index|start_seconds]word.
-Make the edit decisions a top editor makes by listening:
+SYSTEM = """You are the editor behind the most-watched talking-head Reels, TikToks and Shorts.
+A creator filmed themselves on a phone; you decide the cut the way a top editor does while
+listening. The transcript lists every word as [index|start_seconds]word. A marker like
+(pause 1.2s) before a word means silence before it.
 
-retakes: spans where the speaker stumbled, misspoke or abandoned a sentence and then said it
-again. Return the abandoned attempt as {first,last} word indices so it gets cut; keep the final,
-clean take. Only real retakes, never content the viewer needs. Usually zero to a few.
-emphasis: the key words a viewer must catch (numbers, results, the surprising word, the payoff).
-About one per caption of 3 words at most, roughly 10-20% of words.
-punch: moments for a hard camera push-in: the strongest beats (claim, number, twist, punchline).
-At most one every 4 seconds.
-emoji: a few emoji that match the meaning, attached to a word index. At most one every 5
-seconds, none if they would feel cheap for the topic.
-Return word indices only from the transcript."""
+Write `notes` first: the topic, the tone (energetic, calm, serious, funny) and where the
+strongest beats are. Then decide:
+
+RETAKES — what to cut. A retake is an attempt the speaker abandoned and then redid. Signals:
+- the same opening words said again shortly after ("Три ошибки, из-за которых ты… стоп. Три ошибки…")
+- a self-correction ("за пять… ой, за три минуты" — cut "за пять… ой,", keep "за три минуты")
+- restart cues: стоп, ой, нет, ещё раз, сначала, извините, короче (as a restart), wait, sorry,
+  let me start again, scratch that — the cue word belongs to the cut
+- a sentence that breaks off mid-thought, followed by a pause and a cleaner version
+Return the abandoned attempt plus its cue as {first,last}; always keep the LAST complete
+take. Never cut repetition used for rhetoric ("снова и снова", a deliberate list), never cut
+the only mention of a fact, never cut more than one sentence at a time. Most videos have 0-2.
+
+EMPHASIS — words drawn in the accent colour. Pick the word a viewer must not miss in each
+caption: a number, price, result, time frame, a strong verb, the surprising or contrasting
+word, the payoff of the sentence, a name. Never filler or function words (и, но, это, the,
+and, very). At most one per caption group, never two words in a row, about 10-20% of words.
+
+PUNCH — a hard camera push-in. Put it on the beat where tension lands: the number reveal,
+the bold claim, the twist, the punchline, a direct question to the viewer. One within the
+first 2 seconds when the opening line is strong. Respect the style's spacing below; fewer
+strong punches beat many weak ones.
+
+EMOJI — only when the style allows it. A literal, instantly readable match for a concrete
+idea (💰 money, ⏰ time, 🔥 hit, ⚠️ mistake). None on sad, serious or sensitive topics, none
+on a word that is already a punch, never two close together.
+
+Use only word indices from the transcript.
+
+Example (style Хормози: punch every ~3 s, no emoji)
+[0|0.00]Три [1|0.30]ошибки, [2|0.70]из-за [3|0.90]которых [4|1.10]ты… (pause 0.6s) [5|1.95]стоп. (pause 0.4s)
+[6|2.70]Три [7|3.00]ошибки, [8|3.40]из-за [9|3.60]которых [10|3.80]ты [11|4.00]теряешь [12|4.50]клиентов.
+[13|5.20]Первая: [14|5.70]ты [15|5.90]не [16|6.10]называешь [17|6.60]цену.
+-> retakes [{first:0,last:5}], emphasis [6,12,15,17], punch [6,17], emoji []"""
+
+# per-style pacing hints so the decisions match the look the user picked
+PUNCH_GAP = {"pulse": 2.5, "hormozi": 3.0, "sales": 3.5, "classic": 4.0, "blogger": 4.0,
+             "neon": 3.5, "expert": 6.0, "podcast": 7.0}
+
+
+def style_brief(style) -> str:
+    if style is None:
+        return "Style: Классика — punch every ~4 s, no emoji."
+    key = next((k for k, v in _styles().items() if v is style), "")
+    gap = PUNCH_GAP.get(key)
+    punch = f"punch at most every ~{gap:.0f} s" if gap and style.punch_zoom > 1 else "no punches (calm style)"
+    emoji = "emoji allowed, at most one per ~5 s" if style.emoji else "no emoji"
+    return f"Style: {style.name} — {style.tagline} {punch}, {emoji}, captions of {style.words} words."
+
+
+def _styles():
+    from .styles import STYLES  # local import: styles imports models only, avoid cycles
+
+    return STYLES
 
 
 def format_indexed(words: list[Word], per_line: int = 14) -> str:
-    entries = [f"[{i}|{w.start:.2f}]{w.text}" for i, w in enumerate(words)]
+    entries = []
+    for i, w in enumerate(words):
+        gap = w.start - words[i - 1].end if i else 0.0
+        mark = f"(pause {gap:.1f}s) " if gap >= 0.35 else ""
+        entries.append(f"{mark}[{i}|{w.start:.2f}]{w.text}")
     return "\n".join(" ".join(entries[i:i + per_line]) for i in range(0, len(entries), per_line))
 
 
-def parse_plan(data: dict, words: list[Word]) -> EditPlan:
+def _spaced(indices: list[int], words: list[Word], min_gap: float) -> list[int]:
+    out: list[int] = []
+    for i in sorted(set(indices)):
+        if not out or words[i].start - words[out[-1]].start >= min_gap:
+            out.append(i)
+    return out
+
+
+def parse_plan(data: dict, words: list[Word], style=None) -> EditPlan:
+    """Validate Claude's plan against the transcript and the style's limits."""
     n = len(words)
     ok = lambda i: isinstance(i, int) and 0 <= i < n  # noqa: E731
-    retakes = []
-    for r in data.get("retakes", []):
+    retakes, taken = [], set()
+    for r in sorted(data.get("retakes", []), key=lambda r: r.get("first", 0) if isinstance(r, dict) else 0):
         first, last = r.get("first"), r.get("last")
-        # never let a "retake" swallow more than a quarter of the video
-        if ok(first) and ok(last) and first <= last and (last - first + 1) <= max(3, n // 4):
+        # a retake is short, leaves speech after it, and never swallows a quarter of the video
+        if (ok(first) and ok(last) and first <= last and last + 1 < n
+                and (last - first + 1) <= max(3, n // 4) and not taken & set(range(first, last + 1))):
             retakes.append((first, last))
+            taken.update(range(first, last + 1))
+    keep = lambda i: ok(i) and i not in taken  # noqa: E731
+    emphasis = [i for i in sorted({i for i in data.get("emphasis", []) if keep(i)})]
+    emphasis = [i for j, i in enumerate(emphasis) if j == 0 or i - emphasis[j - 1] > 1][: max(1, n * 3 // 10)]
+    key = next((k for k, v in _styles().items() if v is style), "classic") if style is not None else "classic"
+    if style is not None and style.punch_zoom <= 1:
+        punch = []
+    else:
+        punch = _spaced([i for i in data.get("punch", []) if keep(i)], words, PUNCH_GAP.get(key, 4.0) * 0.75)
     emoji = {}
-    for e in data.get("emoji", []):
-        sym = str(e.get("emoji", "")).strip()
-        if ok(e.get("word")) and 0 < len(sym) <= 8:
-            emoji[e["word"]] = sym
-    return EditPlan(
-        retakes=retakes,
-        emphasis=sorted({i for i in data.get("emphasis", []) if ok(i)}),
-        punch=sorted({i for i in data.get("punch", []) if ok(i)}),
-        emoji=emoji,
-    )
+    if style is None or style.emoji:
+        last_t = -99.0
+        for e in sorted(data.get("emoji", []), key=lambda e: e.get("word", 0) if isinstance(e, dict) else 0):
+            sym = str(e.get("emoji", "")).strip()
+            i = e.get("word")
+            if keep(i) and 0 < len(sym) <= 8 and i not in punch and words[i].start - last_t >= 4.0:
+                emoji[i] = sym
+                last_t = words[i].start
+    return EditPlan(retakes=retakes, emphasis=emphasis, punch=punch, emoji=emoji)
 
 
 class ClaudeDirector:
@@ -173,7 +241,7 @@ class ClaudeDirector:
         self.client = client
         self.fallback = fallback or HeuristicDirector()
 
-    def __call__(self, words: list[Word]) -> EditPlan:
+    def __call__(self, words: list[Word], style=None) -> EditPlan:
         if not words:
             return EditPlan()
         response = self.client.beta.messages.create(
@@ -181,14 +249,15 @@ class ClaudeDirector:
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
             system=SYSTEM,
-            messages=[{"role": "user", "content": "Transcript:\n\n" + format_indexed(words)}],
+            messages=[{"role": "user", "content": f"{style_brief(style)}\nVideo length: "
+                       f"{words[-1].end:.1f} s.\n\nTranscript:\n\n{format_indexed(words)}"}],
         )
         text = next((b.text for b in response.content if b.type == "text"), None)
         if response.stop_reason in ("refusal", "max_tokens") or text is None:
             return self.fallback(words)
-        return parse_plan(json.loads(text), words)
+        return parse_plan(json.loads(text), words, style)
 
 
 # --- applying the plan ----------------------------------------------------------

@@ -133,7 +133,9 @@ def create_app(settings: Settings, transcriber: Transcriber,
         if viral is None:
             raise HTTPException(404, "Анализ трендов ещё не настроен на сервере")
         try:
-            return viral.get(niche, region, q, analyze=coach)
+            topic = q.strip() or (NICHES[niche][0] if niche in NICHES else "")
+            analyze = (lambda clips, lang: coach(clips, lang, topic)) if coach else None
+            return viral.get(niche, region, q, analyze=analyze)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         except ViralError as exc:

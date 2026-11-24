@@ -16,13 +16,14 @@ SCHEMA = {
             "type": "object",
             "properties": {
                 "id": {"type": "string"},
+                "format": {"type": "string"},
                 "hook": {"type": "string", "description": "What stops the scroll in the first 2 seconds"},
                 "why": {"type": "string", "description": "Why it spread, one or two sentences"},
                 "first_line": {"type": "string", "description": "An opening line the viewer can say in their own video"},
                 "beats": {"type": "array", "items": {"type": "string"}, "description": "3-4 beats of the user's version"},
                 "style": {"type": "string", "enum": list(STYLES)},
             },
-            "required": ["id", "hook", "why", "first_line", "beats", "style"],
+            "required": ["id", "format", "hook", "why", "first_line", "beats", "style"],
             "additionalProperties": False,
         }},
     },
@@ -32,13 +33,24 @@ SCHEMA = {
 
 STYLE_GUIDE = "\n".join(f"- {k}: {s.name} — {s.tagline}" for k, s in STYLES.items())
 
-SYSTEM = """You are a short-form video strategist for creators who film themselves talking
-to camera. For each trending Short you get its title, channel, numbers, description and
-thumbnail. Explain in plain words what hook stops the scroll, why it spread (format, emotion,
-promise, controversy, curiosity gap), and turn it into a version the user can film today with
-a phone in one take, without copying the original: an opening line in their own words and
-3-4 short beats. Never invent facts about the original you cannot see in the data.
-Pick the editing style that fits best:
+SYSTEM = """You coach creators who film themselves on a phone. You get Shorts that are
+taking off right now (each with title, channel, numbers vs the channel's own average,
+description and thumbnail) and the creator's niche. For each video:
+
+- format: the repeatable format in 2-5 words (numbered list, story with a twist, myth vs
+  fact, before/after, POV, tutorial in 3 steps, reaction, hot take, day-in-the-life)
+- hook: what stops the scroll in the first 2 seconds — read it from the title and the
+  thumbnail text/face; name the device (number, pain, curiosity gap, contrarian claim, question)
+- why: why it spread, tied to the numbers (e.g. "38x its channel average in 19 h — a
+  small account, so the format did the work, not the audience")
+- first_line: an opening line for the CREATOR'S OWN video in their niche — speakable in
+  under 3 seconds, same hook device, new words; never copy the original title
+- beats: 3-4 beats of their version with rough timing ("0-3 с: …", "3-15 с: …"), filmable
+  in one take at home with a phone, ending with a simple call to action
+- style: the ReelPilot editing style that fits the energy
+
+Never claim to know what is said inside the video; you only see the data given.
+Editing styles:
 {styles}
 Write every text field in {lang}."""
 
@@ -57,20 +69,21 @@ class ClaudeCoach:
             client = anthropic.Anthropic()
         self.client = client
 
-    def __call__(self, clips: list[Clip], lang: str) -> None:
+    def __call__(self, clips: list[Clip], lang: str, niche: str = "") -> None:
         """Attach `analysis` to each clip in place."""
         content: list[dict] = []
         for c in clips:
             if c.thumbnail.startswith("https://"):
                 content.append({"type": "image", "source": {"type": "url", "url": c.thumbnail}})
             content.append({"type": "text", "text": describe(c)})
-        content.append({"type": "text", "text": "Break down each video above."})
+        content.append({"type": "text", "text": f"The creator's niche: {niche or 'general'}. "
+                                                "Break down each video above for this creator."})
         response = self.client.beta.messages.create(
             model=MODEL,
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
             system=SYSTEM.format(styles=STYLE_GUIDE, lang="Russian" if lang == "ru" else "English"),
             messages=[{"role": "user", "content": content}],
         )
@@ -83,6 +96,7 @@ class ClaudeCoach:
             if not a:
                 continue
             c.analysis = {
+                "format": str(a.get("format", ""))[:60],
                 "hook": str(a.get("hook", ""))[:300], "why": str(a.get("why", ""))[:400],
                 "first_line": str(a.get("first_line", ""))[:200],
                 "beats": [str(b)[:200] for b in a.get("beats", [])][:4],

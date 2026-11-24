@@ -83,7 +83,7 @@ def edit_video(
     if words:
         log("Монтирую как режиссёр: дубли, акценты, наезды…")
         try:
-            plan = (director or HeuristicDirector())(words)
+            plan = (director or HeuristicDirector())(words, style=options.caption_style)
         except Exception as exc:  # the AI director is an upgrade, never a blocker
             warnings.append(f"ИИ-режиссёр недоступен, использую базовый: {exc}")
             plan = HeuristicDirector()(words)

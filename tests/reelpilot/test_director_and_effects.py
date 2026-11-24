@@ -122,3 +122,33 @@ def test_styles_api(tmp_path):
     assert [s["id"] for s in styles] == list(STYLES)
     for s in styles:
         assert s["tagline"] and s["video"].endswith(f"/{s['id']}.mp4")
+
+
+def test_transcript_marks_pauses_for_retake_detection():
+    from reelpilot.engine.director import format_indexed
+    words = [Word(0, .3, "Три"), Word(.3, .6, "ошибки…"), Word(1.4, 1.7, "стоп.")]
+    text = format_indexed(words)
+    assert "(pause 0.8s) [2|1.40]стоп." in text and text.count("pause") == 1
+
+
+def test_plan_respects_style_limits():
+    words = [Word(i * .5, i * .5 + .4, f"w{i}") for i in range(20)]
+    data = {"notes": "", "retakes": [{"first": 2, "last": 4}, {"first": 3, "last": 5}, {"first": 18, "last": 19}],
+            "emphasis": [6, 7, 9], "punch": [6, 7, 8, 16], "emoji": [{"word": 9, "emoji": "🔥"}]}
+    hormozi = parse_plan(data, words, STYLES["hormozi"])
+    assert hormozi.retakes == [(2, 4)]           # overlapping and video-ending retakes dropped
+    assert hormozi.emphasis == [6, 9]            # never two accented words in a row
+    assert hormozi.punch == [6, 16]              # spaced by the style's rhythm
+    assert hormozi.emoji == {}                   # this style has no emoji
+    assert parse_plan(data, words, STYLES["story"]).punch == []      # calm style: no punches
+    assert parse_plan(data, words, STYLES["blogger"]).emoji == {9: "🔥"}
+
+
+def test_director_sends_style_and_length():
+    client = MagicMock()
+    payload = {"notes": "n", "retakes": [], "emphasis": [], "punch": [], "emoji": []}
+    client.beta.messages.create.return_value = SimpleNamespace(
+        stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(payload))])
+    ClaudeDirector(client)(words_of("раз два три"), style=STYLES["pulse"])
+    text = client.beta.messages.create.call_args.kwargs["messages"][0]["content"]
+    assert text.startswith("Style: Пульс") and "every ~2 s" in text and "Video length: 1.1 s" in text

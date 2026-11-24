@@ -30,6 +30,7 @@
     const a = c.analysis;
     const style = a && styles[a.style];
     const breakdown = a ? `<dl>
+        ${a.format ? `<div><dt>Формат</dt><dd>${esc(a.format)}</dd></div>` : ""}
         <div><dt>Хук</dt><dd>${esc(a.hook)}</dd></div>
         <div><dt>Почему зашло</dt><dd>${esc(a.why)}</dd></div>
         <div><dt>Как снять своё</dt><dd><span class="first-line">«${esc(a.first_line)}»</span>

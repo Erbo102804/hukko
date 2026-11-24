@@ -97,12 +97,13 @@ def test_coach_attaches_breakdown_and_validates_style():
     client.beta.messages.create.return_value = SimpleNamespace(
         stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(payload))])
     clips = viral.score(VIDEOS, CHANNELS, NOW)
-    ClaudeCoach(client)(clips, "ru")
+    ClaudeCoach(client)(clips, "ru", "Кофейни")
     assert clips[0].analysis["style"] == "hormozi" and clips[0].analysis["beats"] == ["a", "b", "c"]
     assert clips[1].analysis["style"] == "classic"
     content = client.beta.messages.create.call_args.kwargs["messages"][0]["content"]
     assert content[0] == {"type": "image", "source": {"type": "url", "url": "https://i.ytimg.com/vi/hit/hq.jpg"}}
     assert "150.0x the channel's average" in content[1]["text"]
+    assert "niche: Кофейни" in content[-1]["text"] and clips[0].analysis["format"] == ""
 
 
 def test_api_endpoints(tmp_path):

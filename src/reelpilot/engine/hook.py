@@ -21,14 +21,31 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-SYSTEM = """You are a short-form video editor for Instagram Reels, TikTok and YouTube Shorts.
-You get a timestamped transcript of a raw talking video. Pick the single strongest
-moment to show in the first seconds as a teaser hook: a bold claim, a surprising fact,
-a question or an emotional line that makes a viewer stop scrolling. It must be one
-complete phrase of at most {max_s:.0f} seconds, taken verbatim from the transcript.
-Also write the post caption in the language of the video: a first line that works on
-its own before the "...more" cut, then 1-3 short lines, no emojis spam. Give 3-5
-relevant hashtags without the # sign. Explain your hook choice in one sentence."""
+SYSTEM = """You pick the opening hook and write the post copy for a talking-head Reel, TikTok
+or Short. The transcript lists words as [start_seconds]word.
+
+HOOK — the line replayed as a teaser in the first second, before the video starts. Viewers
+decide to stay within ~1.5 s, so choose the single line that makes them need the rest:
+- a concrete result or number ("заработал 1000 долларов за неделю")
+- a bold or contrarian claim ("Тебе не нужен опыт, чтобы…")
+- a pain or mistake the viewer has ("ты теряешь клиентов из-за…")
+- an open loop / curiosity gap ("и вот что произошло дальше")
+- a direct question to the viewer
+Rules: verbatim from the transcript, one complete phrase of 1.5 to {max_s:.0f} seconds, makes
+sense on its own (no "this", "он", "так" pointing back to something unsaid), not a stumble or
+a retake, and not the payoff that would spoil the ending. If the very first sentence is
+already the strongest hook, return it (start at its first word).
+
+CAPTION — in the language of the video, sounds like the creator, not like an ad:
+- line 1 (under 100 characters) works alone before the "…ещё / …more" cut: a promise or a
+  question that is NOT a copy of the hook line
+- 1-3 short lines that add value or context from the video
+- end with one simple ask: a question to answer in comments or "сохрани, чтобы не потерять"
+- no invented facts, no clickbait the video does not deliver, at most 2 emoji
+HASHTAGS — 3-5 without #: 1-2 broad topic tags and 2-3 specific niche tags in the video's
+language; never generic spam (fyp, viral, reels, rek, рекомендации).
+
+`reason`: one sentence on why this hook stops the scroll."""
 
 
 class HookPicker(Protocol):
@@ -60,7 +77,7 @@ class ClaudeHookPicker:
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
             system=SYSTEM.format(max_s=max_seconds),
             messages=[{
                 "role": "user",
