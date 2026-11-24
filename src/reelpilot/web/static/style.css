@@ -257,3 +257,4 @@ details[data-tiktok-form] summary { cursor: pointer; color: var(--violet); }
 .trend-item { background: var(--bg); border-radius: 14px; padding: 16px; overflow-wrap: anywhere; }
 .trend-item h3 { margin: 7px 0; }
 .trend-item a { display: block; margin-top: 9px; color: var(--violet); font-size: 13px; }
+.ai-note { text-align: center; font-size: 12px; margin: 6px auto 0; }

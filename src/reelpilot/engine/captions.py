@@ -147,6 +147,12 @@ def render_frame(event: CaptionEvent | None, width: int, height: int,
     # word placements; the active word may be scaled around its own centre
     placed = []
     x = x0
+    # The popping word is wider: lay the line out again so it never overlaps its neighbours.
+    fonts = [(font, stroke)] * len(event.words)
+    if scale != 1.0 and 0 <= event.active < len(event.words):
+        fonts[event.active] = (_font(style.font, max(8, round(size * scale))), round(stroke * scale))
+        widths = [draw.textlength(t, font=f) for t, (f, _) in zip(event.words, fonts)]
+        x = (width - (sum(widths) + space * (len(widths) - 1))) / 2
     for i, (text, w) in enumerate(zip(event.words, widths)):
         if i == event.active:
             color = style.accent
@@ -154,14 +160,9 @@ def render_frame(event: CaptionEvent | None, width: int, height: int,
             color = keyword
         else:
             color = WHITE
-        f, s, ww = font, stroke, w
-        if i == event.active and scale != 1.0:
-            f = _font(style.font, max(8, round(size * scale)))
-            s = round(stroke * scale)
-            ww = draw.textlength(text, font=f)
-        cx = x + w / 2
+        f, s = fonts[i]
         a2, d2 = f.getmetrics()
-        placed.append((cx - ww / 2, y + line_h / 2 - (a2 + d2) / 2, text, f, s, color))
+        placed.append((x, y + line_h / 2 - (a2 + d2) / 2, text, f, s, color))
         x += w + space
 
     if style.glow:

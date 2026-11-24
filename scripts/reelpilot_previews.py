@@ -2,6 +2,7 @@
 
 Usage (from the repo root):
     src/reelpilot/.venv/bin/python scripts/reelpilot_previews.py path/to/talking_clip.mp4 [--lang ru]
+    src/reelpilot/.venv/bin/python scripts/reelpilot_previews.py path/to/folder  # <style>.mp4 per style
 
 Writes src/reelpilot/web/static/styles/<style>.mp4 and <style>.webp (poster).
 Use a real 15-40 s talking-head clip: the previews are what customers judge us by.
@@ -39,19 +40,23 @@ def main() -> int:
     whisper = WhisperTranscriber("small")
     cache: dict = {}
 
-    def transcribe(path, language):  # same source for every style: transcribe once
-        if "words" not in cache:
-            cache["words"] = whisper(path, language)
-        return cache["words"]
+    def transcribe(path, language):  # a shared source is transcribed once
+        if path not in cache:
+            cache[path] = whisper(path, language)
+        return cache[path]
 
     has_key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
     director = ClaudeDirector() if has_key else HeuristicDirector()
     for key, style in STYLES.items():
         if args.only and key not in args.only:
             continue
+        clip = args.clip / f"{key}.mp4" if args.clip.is_dir() else args.clip
+        if not clip.is_file():
+            print("–", key, "нет исходника", clip)
+            continue
         with tempfile.TemporaryDirectory() as tmp:
             full = Path(tmp) / "full.mp4"
-            edit_video(args.clip, full, style.options(args.lang), transcribe, director=director)
+            edit_video(clip, full, style.options(args.lang), transcribe, director=director)
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error", "-i", str(full), "-t", str(args.seconds),
                 "-vf", "scale=540:960", "-c:v", "libx264", "-crf", "27", "-preset", "slow",
