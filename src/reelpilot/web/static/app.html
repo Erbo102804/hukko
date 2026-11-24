@@ -38,11 +38,22 @@
       <div class="ideas-head">
         <h2>Что снимать сегодня</h2>
         <div class="tabs ideas-tabs" role="tablist">
-          <button class="btn on" type="button" role="tab" aria-selected="true" data-tab="viral">Вирусные ролики</button>
+          <button class="btn on" type="button" role="tab" aria-selected="true" data-tab="mine">Мои идеи</button>
+          <button class="btn" type="button" role="tab" aria-selected="false" data-tab="viral">Вирусные ролики</button>
           <button class="btn" type="button" role="tab" aria-selected="false" data-tab="search">Поисковые запросы</button>
         </div>
       </div>
-      <div id="viral-pane" role="tabpanel">
+      <div id="mine-pane" role="tabpanel">
+        <p class="muted">ИИ изучит ваши ролики — смонтированные здесь и на вашем YouTube-канале — поймёт, о чём и как вы снимаете, что у вас заходит лучше всего, и предложит 10 идей на неделю.</p>
+        <div class="row trend-tools">
+          <label>Ваш YouTube-канал<input id="mine-channel" maxlength="120" placeholder="@имя или ссылка (необязательно)"></label>
+          <label>Ниша<select id="mine-niche"><option value="">Определить по роликам</option></select></label>
+          <button class="btn primary" type="button" id="mine-run">Проанализировать мой контент</button>
+        </div>
+        <p id="mine-status" role="status"></p>
+        <div id="mine-result"></div>
+      </div>
+      <div id="viral-pane" role="tabpanel" hidden>
         <div class="row trend-tools">
           <label>Ниша<select id="viral-niche"></select></label>
           <label>Страна<select id="viral-region">
@@ -108,5 +119,6 @@
 <script src="/static/app.js"></script>
 <script src="/static/trends.js"></script>
 <script src="/static/viral.js"></script>
+<script src="/static/strategy.js"></script>
 </body>
 </html>

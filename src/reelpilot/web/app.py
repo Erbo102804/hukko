@@ -28,6 +28,7 @@ from .jobs import Worker
 from .publisher import Publisher
 from .trends import REGIONS, Trends
 from .viral import NICHES, REGIONS as VIRAL_REGIONS, ViralError, YouTubeTrends
+from .strategy import StrategyError, fetch_channel, parse_channel, reelpilot_material
 from .tokens import TokenBox
 from .platforms import Platform, Tokens
 
@@ -40,6 +41,12 @@ CHUNK = 1024 * 1024
 class Credentials(BaseModel):
     email: str
     password: str
+
+
+class StrategyRequest(BaseModel):
+    channel: str = ""
+    niche: str = ""
+    region: str = "KZ"
 
 
 class RateLimiter:
@@ -77,7 +84,8 @@ def job_view(job: dict, posts: list[dict] = ()) -> dict:
 def create_app(settings: Settings, transcriber: Transcriber,
                hook_picker: HookPicker | None = None, start_worker: bool = True,
                platforms: list[Platform] = (),
-               director=None, viral: YouTubeTrends | None = None, coach=None) -> FastAPI:
+               director=None, viral: YouTubeTrends | None = None, coach=None,
+               strategist=None) -> FastAPI:
     db = Database(settings.data_dir / "reelpilot.db")
     worker = Worker(db, transcriber, hook_picker, director)
     box = TokenBox(settings.secret_key)
@@ -140,6 +148,49 @@ def create_app(settings: Settings, transcriber: Transcriber,
             raise HTTPException(400, str(exc)) from exc
         except ViralError as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    @app.get("/api/strategy")
+    def strategy_state(user: dict = Depends(current_user)):
+        latest = db.latest_strategy(user["id"])
+        return {"available": strategist is not None, "youtube": viral is not None,
+                "reels": len(reelpilot_material(db.jobs_for(user["id"]))),
+                "latest": {k: latest[k] for k in ("channel", "niche", "data", "created_at")} if latest else None}
+
+    @app.post("/api/strategy")
+    def strategy_run(body: StrategyRequest, user: dict = Depends(current_user)):
+        if strategist is None:
+            raise HTTPException(404, "Анализ контента ещё не настроен на сервере")
+        latest = db.latest_strategy(user["id"])
+        if latest and time.time() - latest["created_at"] < 600:
+            raise HTTPException(429, "Стратегию можно обновлять раз в 10 минут")
+        channel = body.channel.strip()
+        if channel:
+            if viral is None:
+                raise HTTPException(400, "Чтение YouTube-канала ещё не настроено на сервере")
+            try:
+                parse_channel(channel)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+        niche = body.niche if body.niche in NICHES else ""
+        reels = reelpilot_material(db.jobs_for(user["id"]))
+        if not reels and not channel:
+            raise HTTPException(400, "Укажите свой YouTube-канал или смонтируйте хотя бы один ролик")
+        try:
+            channel_data = fetch_channel(viral, channel) if channel else None
+        except (StrategyError, ViralError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        cached = viral.cache.get((niche, body.region, "")) if (viral and niche) else None
+        try:
+            data = strategist(reels, channel_data, NICHES[niche][0] if niche else "",
+                              (cached or {}).get("items"))
+        except StrategyError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        if channel_data:
+            data["channel"] = {"title": channel_data["title"], "subscribers": channel_data["subscribers"],
+                               "videos": len(channel_data["videos"])}
+        data["reels"] = len(reels)
+        db.save_strategy(user["id"], channel, niche, data)
+        return {"channel": channel, "niche": niche, "data": data, "created_at": time.time()}
 
     # --- pages ---
     @app.get("/", include_in_schema=False)

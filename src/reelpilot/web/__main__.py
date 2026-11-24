@@ -13,6 +13,7 @@ from reelpilot.engine.transcribe import WhisperTranscriber
 from .app import create_app
 from .config import Settings, load_env_file
 from .coach import ClaudeCoach
+from .strategy import ClaudeStrategist
 from .instagram import Instagram
 from .viral import YouTubeTrends
 from .tiktok import TikTok
@@ -25,9 +26,10 @@ def main() -> None:
     if loaded := load_env_file():
         logging.info("Ключи из .env: %s", ", ".join(loaded))
     settings = Settings.from_env()
-    picker = director = coach = None
+    picker = director = coach = strategist = None
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         picker, director, coach = ClaudeHookPicker(), ClaudeDirector(), ClaudeCoach()
+        strategist = ClaudeStrategist()
     else:
         logging.warning("ANTHROPIC_API_KEY не задан — без хука и подписи, режиссёр работает в базовом режиме")
     platforms = []
@@ -50,7 +52,7 @@ def main() -> None:
     app = create_app(settings, WhisperTranscriber(os.environ.get("WHISPER_MODEL", "small")), picker,
                      platforms=platforms, director=director,
                      viral=YouTubeTrends(settings.youtube_api_key) if settings.youtube_api_key else None,
-                     coach=coach)
+                     coach=coach, strategist=strategist)
     uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)),
                 proxy_headers=True,  # real client IP behind Caddy (rate limits, logs)
                 forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"),

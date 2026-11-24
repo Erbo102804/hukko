@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS posts (
     updated_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS posts_job ON posts(job_id);
+CREATE TABLE IF NOT EXISTS strategies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    channel TEXT NOT NULL DEFAULT '',
+    niche TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
@@ -186,9 +194,20 @@ class Database:
     def delete_user(self, user_id: int) -> None:
         """Erase everything we store about a user (posts, jobs, linked accounts, events)."""
         with self._lock, self._conn:
-            for table in ("posts", "jobs", "accounts", "events"):
+            for table in ("posts", "jobs", "accounts", "strategies", "events"):
                 self._conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
             self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+    # --- content strategy ---
+    def save_strategy(self, user_id: int, channel: str, niche: str, data: dict) -> None:
+        self.execute("INSERT INTO strategies (user_id, channel, niche, data, created_at) VALUES (?, ?, ?, ?, ?)",
+                     (user_id, channel, niche, json.dumps(data, ensure_ascii=False), time.time()))
+
+    def latest_strategy(self, user_id: int):
+        row = self.one("SELECT * FROM strategies WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,))
+        if row:
+            row["data"] = json.loads(row["data"])
+        return row
 
     def delete_account(self, user_id: int, platform: str) -> None:
         self.execute("DELETE FROM accounts WHERE user_id = ? AND platform = ?", (user_id, platform))
