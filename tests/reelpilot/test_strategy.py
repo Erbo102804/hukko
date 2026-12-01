@@ -85,7 +85,7 @@ def make_app(tmp_path, calls, strategist=True):
 
 def test_strategy_api_flow(tmp_path):
     app, c, fake = make_app(tmp_path, [])
-    assert c.get("/api/strategy").json() == {"available": True, "youtube": True, "reels": 0, "latest": None}
+    assert c.get("/api/strategy").json() == {"available": True, "youtube": True, "connected": None, "instagram": None, "reels": 0, "latest": None}
     assert c.post("/api/strategy", json={}).status_code == 400            # nothing to analyse yet
     assert c.post("/api/strategy", json={"channel": "evil.com"}).status_code == 400
     assert c.post("/api/strategy", json={"channel": "@nobody"}).status_code == 400
@@ -121,3 +121,130 @@ def test_clip_marks_cuts_at_word_boundary():
     assert strategy.clip("коротко", 50) == "коротко"
     assert strategy.clip("раз два три четыре", 12) == "раз два три […]"
     assert strategy.clip("раз два три четыре", 10) == "раз два […]"
+
+
+def test_fetch_insights_reads_retention_audience_and_traffic():
+    from datetime import date
+    from reelpilot.web.channel_analytics import fetch_insights
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        assert r.headers["Authorization"] == "Bearer tok" and r.url.params["ids"] == "channel==MINE"
+        dims = r.url.params["dimensions"]
+        table = {
+            "video": (["video", "views", "averageViewDuration", "averageViewPercentage", "subscribersGained",
+                       "likes", "shares", "comments"], [["b", 3000, 31, 87.4, 12, 90, 7, 3]]),
+            "ageGroup,gender": (["ageGroup", "gender", "viewerPercentage"], [["age18-24", "male", 61.2]]),
+            "insightTrafficSourceType": (["insightTrafficSourceType", "views"], [["SHORTS", 900], ["YT_SEARCH", 100]]),
+            "country": (["country", "views"], [["KZ", 700]]),
+        }[dims]
+        return httpx.Response(200, json={"columnHeaders": [{"name": n} for n in table[0]], "rows": table[1]})
+
+    out = fetch_insights(httpx.Client(transport=httpx.MockTransport(handler)), "tok", today=date(2026, 11, 24))
+    assert out["videos"]["b"] == {"avg_view_percent": 87.4, "avg_view_seconds": 31, "subs_gained": 12, "shares": 7}
+    assert out["audience"] == ["18-24 М: 61%"] and out["traffic"] == ["лента Shorts: 90%", "поиск YouTube: 10%"]
+    assert out["countries"] == ["KZ"]
+
+
+def test_fetch_insights_without_scope_says_reconnect():
+    from reelpilot.web.channel_analytics import AnalyticsUnavailable, fetch_insights
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403, json={})))
+    with pytest.raises(AnalyticsUnavailable):
+        fetch_insights(http, "tok")
+
+
+def test_connected_channel_is_analysed_with_private_analytics(tmp_path):
+    yt = YouTubeTrends("key", http=httpx.Client(transport=httpx.MockTransport(youtube_transport([]))))
+    fake = MagicMock(return_value=strategy._limit(PLAN))
+    platform = SimpleNamespace(key="youtube", label="YouTube", refresh_margin=60.0,
+                               insights=MagicMock(return_value={"videos": {"b": {
+                                   "avg_view_percent": 91.0, "avg_view_seconds": 36, "subs_gained": 20, "shares": 4}},
+                                   "audience": ["18-24 М: 60%"], "period_days": 365}))
+    app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
+                     start_worker=False, viral=yt, strategist=fake, platforms=[platform])
+    c = TestClient(app)
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    db, box = app.state.db, app.state.publisher.box
+    uid = db.user_by_email("a@example.com")["id"]
+    db.save_account(uid, "youtube", "Ербол", box.seal("at"), box.seal("rt"), 9e12, "UC" + "x" * 22)
+    assert c.get("/api/strategy").json()["connected"] == "Ербол"
+    r = c.post("/api/strategy", json={})
+    assert r.status_code == 200 and r.json()["data"]["channel"]["analytics"] is True
+    channel = fake.call_args.args[1]
+    best = channel["videos"][1]
+    assert best.avg_view_percent == 91.0 and best.subs_gained == 20
+    assert channel["insights"] == {"audience": ["18-24 М: 60%"]}
+    assert platform.insights.call_args.args[0].access_token == "at"
+
+
+def test_fetch_instagram_scores_reels_and_reads_insights():
+    from reelpilot.web.instagram_insights import fetch_instagram
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        path = r.url.path
+        if path == "/v27.0/1784":
+            return httpx.Response(200, json={"username": "homa", "followers_count": 208, "media_count": 3})
+        if path == "/v27.0/1784/media":
+            return httpx.Response(200, json={"data": [
+                {"id": f"m{i}", "caption": f"Пост {i}", "media_type": "VIDEO", "media_product_type": "REELS",
+                 "timestamp": "2026-11-20T10:00:00+0000", "like_count": 10 * i, "comments_count": i}
+                for i in (1, 2, 3)] + [{"id": "p", "media_type": "IMAGE", "media_product_type": "FEED",
+                                       "timestamp": "2026-11-01T10:00:00+0000", "like_count": 5}]})
+        if path.endswith("/insights"):
+            if path.startswith("/v27.0/m3"):
+                return httpx.Response(400, json={"error": {"message": "no permission"}})
+            views = 1000 if "m1" in path else 4000
+            return httpx.Response(200, json={"data": [
+                {"name": "views", "values": [{"value": views}]}, {"name": "saved", "values": [{"value": 9}]},
+                {"name": "ig_reels_avg_watch_time", "values": [{"value": 6400}]}]})
+        return httpx.Response(404, json={})
+
+    out = fetch_instagram(httpx.Client(transport=httpx.MockTransport(handler)), "https://graph.facebook.com/v27.0",
+                          "1784", "tok", now=NOW)
+    assert out["username"] == "homa" and out["followers"] == 208 and out["insights"] is True
+    reels = out["posts"][:3]
+    assert reels[0]["views"] == 1000 and reels[0]["saves"] == 9 and reels[0]["avg_watch_seconds"] == 6.4
+    assert "views" not in reels[2] and out["posts"][3]["type"] == "image" and reels[0]["days_ago"] == 3
+    assert out["scored_by"] == "likes" and reels[2]["vs_median"] == 2.0
+
+
+def test_connected_instagram_is_analysed_without_typing(tmp_path, monkeypatch):
+    from reelpilot.web import strategy_routes
+    monkeypatch.setattr(strategy_routes, "fetch_instagram", lambda http, graph, acc, tok: {
+        "username": "homa", "followers": 208, "posts": [{"type": "reel", "likes": 5}], "insights": False})
+    fake = MagicMock(return_value=strategy._limit(PLAN))
+    ig = SimpleNamespace(key="instagram", label="Instagram", refresh_margin=60.0, http=None, graph="g",
+                         refresh=lambda t: t)
+    app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
+                     start_worker=False, strategist=fake, platforms=[ig])
+    c = TestClient(app)
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    db, box = app.state.db, app.state.publisher.box
+    uid = db.user_by_email("a@example.com")["id"]
+    db.save_account(uid, "instagram", "@homa", box.seal("at"), None, 9e12, "1784")
+    assert c.get("/api/strategy").json()["instagram"] == "@homa"
+    r = c.post("/api/strategy", json={})
+    assert r.status_code == 200 and r.json()["data"]["instagram"]["username"] == "homa"
+    assert fake.call_args.kwargs["instagram"]["followers"] == 208 and fake.call_args.args[1] is None
+
+
+def test_channel_search_by_name(tmp_path):
+    calls = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        calls.append(r)
+        if r.url.path.endswith("/search"):
+            assert r.url.params["type"] == "channel" and r.url.params["q"] == "Britain House"
+            return httpx.Response(200, json={"items": [{"snippet": {"channelId": "UC1"}}]})
+        return httpx.Response(200, json={"items": [{"id": "UC1", "snippet": {
+            "title": "Britain House Files", "customUrl": "@britainhousefiles",
+            "thumbnails": {"default": {"url": "https://yt3.example/a.jpg"}}}, "statistics": {"subscriberCount": "12"}}]})
+
+    yt = YouTubeTrends("key", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
+                     start_worker=False, viral=yt)
+    c = TestClient(app)
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    assert c.get("/api/strategy/channels?q=B").json() == []
+    found = c.get("/api/strategy/channels?q=Britain House").json()
+    assert found == [{"id": "UC1", "title": "Britain House Files", "handle": "@britainhousefiles",
+                      "thumb": "https://yt3.example/a.jpg", "subscribers": 12}]

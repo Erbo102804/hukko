@@ -1,5 +1,5 @@
 ---
-title: ReelPilot
+title: Hukko
 emoji: 🎬
 colorFrom: purple
 colorTo: yellow
@@ -9,5 +9,5 @@ pinned: false
 short_description: AI editor for Reels, TikTok and Shorts
 ---
 
-ReelPilot: upload a talking video, get an edited vertical reel (cuts, captions, hook, styles).
+Hukko: upload a talking video, get an edited vertical reel (cuts, captions, hook, styles).
 Data on this Space is not persistent — it is a demo.

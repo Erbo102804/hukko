@@ -77,6 +77,8 @@ def parse_json(resp: httpx.Response, service: str, allow_empty: bool = False) ->
         err = body.get("error") if isinstance(body, dict) else None
         if isinstance(err, dict):
             msg = err.get("error_user_msg") or err.get("message") or str(resp.status_code)
+        elif isinstance(body, dict) and isinstance(body.get("debug_info"), dict):  # Meta rupload
+            msg = body["debug_info"].get("message") or f"HTTP {resp.status_code}"
         else:
             msg = (body.get("error_description") or body.get("error_message") or err
                    or f"HTTP {resp.status_code}") if isinstance(body, dict) else f"HTTP {resp.status_code}"

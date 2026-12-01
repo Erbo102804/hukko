@@ -1,6 +1,6 @@
 """Content strategy: read what a creator already publishes, find what works, suggest ideas.
 
-Sources: the creator's own reels edited in ReelPilot (transcripts) and their public
+Sources: the creator's own reels edited in Hukko (transcripts) and their public
 YouTube channel (titles + numbers). Claude turns that into a creator profile, the
 formats that beat the creator's own median, what to stop doing, gaps, and ideas.
 """
@@ -35,6 +35,12 @@ class ChannelVideo:
     seconds: int
     days_ago: int
     vs_median: float        # views ÷ the channel's median views (1.0 = typical)
+    video_id: str = ""
+    # private numbers, only when the creator connected the channel (YouTube Analytics)
+    avg_view_percent: float | None = None   # how much of the video people watched on average
+    avg_view_seconds: int | None = None
+    subs_gained: int | None = None
+    shares: int | None = None
 
 
 def parse_channel(value: str) -> dict:
@@ -72,6 +78,7 @@ def fetch_channel(yt: YouTubeTrends, channel: str, limit: int = 30, now: datetim
             views=n, likes=int(stats.get("likeCount", 0)), comments=int(stats.get("commentCount", 0)),
             seconds=iso_seconds(v.get("contentDetails", {}).get("duration", "")),
             days_ago=max(0, (now - published).days), vs_median=round(n / mid, 2),
+            video_id=v.get("id", ""),
         ))
     return {"title": ch["snippet"].get("title", ""),
             "subscribers": int(ch.get("statistics", {}).get("subscriberCount", 0) or 0),
@@ -130,9 +137,25 @@ SCHEMA = {
 }
 
 SYSTEM = """You are the content strategist a successful creator would hire. You get what this
-creator already makes: transcripts of their short videos edited in ReelPilot and/or their
+creator already makes: transcripts of their short videos edited in Hukko and/or their
 YouTube uploads with numbers, where `vs_median` is views divided by the channel's own median
 (2.0 = twice their typical video). Optionally the niche and trends taking off right now.
+
+When the creator connected their channel you also get private analytics: per video
+`avg_view_percent` (share of the video watched on average — for Shorts above ~80% is strong,
+under ~50% means the start or middle loses people), `avg_view_seconds`, `subs_gained` and
+`shares`, plus `insights` with the audience (age, gender), traffic sources and top countries.
+Use them: retention tells which openings and lengths hold attention, subs_gained which topics
+build the channel (not just views), shares what people pass on, traffic whether growth comes
+from the Shorts feed, search or subscribers. Say this in `works`/`stop` with the numbers, and
+shape the ideas for the real audience.
+
+If `instagram` is present it is the creator's own Instagram: followers and recent posts with
+type (reel/carousel/image), caption, likes, comments, days_ago and `vs_median` (against the
+account's own median, by views when known else likes); Reels may carry views, reach, saves,
+shares and avg_watch_seconds. Saves and shares mean content people value and pass on.
+Compare platforms when both are there: what lands on Instagram vs YouTube, and say which
+idea suits which platform best.
 
 Build:
 - profile: a one-paragraph summary, 3-5 recurring topics, the tone of voice, the formats
@@ -145,7 +168,7 @@ Build:
 - ideas: exactly 10 videos they can film this week in their own voice and niche — lean on
   what works, fill gaps, ride a current trend where it fits. Each: a short title, the format,
   an opening line speakable in under 3 seconds, 3-4 beats with rough timing, why it should
-  work for THIS creator, and the ReelPilot style that fits
+  work for THIS creator, and the Hukko style that fits
 
 Ground every claim in the data; never invent numbers. Write everything in {lang}.
 Editing styles:
@@ -183,11 +206,19 @@ class ClaudeStrategist:
         self.client = client
 
     def __call__(self, reels: list[dict], channel: dict | None, niche: str = "",
-                 trends: list[dict] | None = None, lang: str = "ru") -> dict:
+                 trends: list[dict] | None = None, lang: str = "ru",
+                 instagram: dict | None = None) -> dict:
         material = {"niche": niche or "not given", "reelpilot_videos": reels}
         if channel:
+            uploads = [{k: v for k, v in asdict(x).items() if v is not None and k != "video_id"}
+                       for x in channel["videos"]]
             material["youtube_channel"] = {"title": channel["title"], "subscribers": channel["subscribers"],
-                                           "uploads": [asdict(v) for v in channel["videos"]]}
+                                           "uploads": uploads}
+            if channel.get("insights"):
+                material["youtube_channel"]["insights"] = channel["insights"]
+        if instagram:
+            material["instagram"] = {"username": instagram["username"], "followers": instagram["followers"],
+                                     "posts": instagram["posts"]}
         if trends:
             material["trending_now_in_niche"] = [{"title": t.get("title"), "vs_channel_avg": t.get("ratio")}
                                                  for t in trends[:6]]

@@ -135,6 +135,10 @@ def test_publish_reel_with_resumable_upload(app, client, meta):
     upload = [r for r in meta.requests if str(r.url) == RUPLOAD][0]
     assert upload.headers["Authorization"] == "OAuth long-1"
     assert upload.headers["file_size"] == str(len(upload.content))
+    # rupload refuses chunked bodies: the stream must carry its length
+    assert upload.headers["Content-Length"] == str(len(upload.content))
+    assert "Transfer-Encoding" not in upload.headers
+    assert upload.extensions["timeout"]["read"] >= 300  # Meta answers only after taking in the video
     assert len(meta.find("GET", "/C1")) == 2  # waited through IN_PROGRESS
     assert parse_qs(meta.find("POST", "/17841/media_publish")[0].content.decode())["creation_id"] == ["C1"]
 
@@ -177,8 +181,56 @@ def test_unconfigured_platform_is_unavailable(app, client):
     assert client.get("/oauth/youtube/start", follow_redirects=False).status_code == 404
 
 
+def test_rupload_error_message_is_shown():
+    from reelpilot.web.platforms import PlatformError, parse_json
+    resp = httpx.Response(400, json={"debug_info": {"type": "ParameterValidationError", "message": "Invalid Header"}})
+    with pytest.raises(PlatformError, match="Instagram: Invalid Header"):
+        parse_json(resp, "Instagram")
+
+
 def test_expired_meta_token_asks_to_reconnect():
     from reelpilot.web.platforms import PlatformError, parse_json
     resp = httpx.Response(400, json={"error": {"message": "Invalid OAuth access token", "code": 190}})
     with pytest.raises(PlatformError, match="подключите аккаунт заново"):
         parse_json(resp, "Instagram")
+
+
+def test_unified_login_uses_facebook_dialog_and_system_user_token():
+    seen = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        seen.append(r)
+        q = parse_qs(r.url.query.decode())
+        if r.url.path == "/v27.0/oauth/access_token":
+            assert q["client_id"] == ["meta-app"] and q["code"] == ["abc"] and q["client_secret"] == ["s"]
+            return httpx.Response(200, json={"access_token": "suat", "token_type": "bearer"})
+        if r.url.path == "/v27.0/me/assigned_instagram_accounts":
+            assert q["access_token"] == ["suat"]
+            return httpx.Response(200, json={"data": [{"id": "1784", "username": "erbol"}]})
+        return httpx.Response(404, json={})
+
+    ig = Instagram("meta-app", "s", "https://x.test/oauth/instagram/callback", config_id="cfg1",
+                   http=httpx.Client(transport=httpx.MockTransport(handler)))
+    url = urlparse(ig.auth_url("st"))
+    q = parse_qs(url.query)
+    assert url.netloc == "www.facebook.com" and url.path == "/dialog/oauth"
+    assert q["config_id"] == ["cfg1"] and q["client_id"] == ["meta-app"] and q["state"] == ["st"]
+    acc = ig.connect("abc#_")
+    assert acc.name == "@erbol" and acc.external_id == "1784" and acc.tokens.access_token == "suat"
+    assert acc.tokens.expires_at > time.time() + 5 * 365 * 86400
+    assert ig.refresh(acc.tokens) is acc.tokens
+    assert ig.graph == "https://graph.facebook.com/v27.0"
+
+
+def test_unified_login_without_shared_account_explains():
+    from reelpilot.web.platforms import PlatformError
+
+    def handler(r):
+        if r.url.path.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "suat"})
+        return httpx.Response(200, json={"data": []})
+
+    ig = Instagram("a", "s", "https://x.test/cb", config_id="c",
+                   http=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(PlatformError, match="аккаунт Instagram"):
+        ig.connect("abc")

@@ -18,6 +18,8 @@ class Word:
     emphasis: bool = False   # key word: drawn in the style's keyword colour
     punch: bool = False      # camera punches in when this word is spoken
     emoji: str = ""          # shown above the caption that contains this word
+    broll: str = ""          # stock-footage search query covering this word (cutaway)
+    gfx: str = ""            # motion graphic that starts on this word (JSON, see director.Gfx)
 
 
 @dataclass(frozen=True)
@@ -68,3 +70,4 @@ class EditOptions:
     language: str | None = None        # None = auto-detect
     whisper_model: str = "small"
     caption_style: EditingStyle | None = None
+    music: bool = True                 # background bed under the voice (style picks the mood)

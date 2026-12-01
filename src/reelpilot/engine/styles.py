@@ -46,6 +46,10 @@ class EditingStyle:
     grade: str = ""
     progress: RGBA | None = None     # thin bar at the bottom showing progress
     tagline: str = ""                # one line for the style picker
+    motion: str = "full"             # motion design: full | light (title only) | none
+    jump_zoom: float = 1.0           # framing change on every cut (1 = off), like jump-cut edits
+    shake: bool = False              # short camera shake on hits
+    music: str = "upbeat"            # background bed: calm | upbeat | energetic | "" (none)
 
     def options(self, language):
         return EditOptions(language=language, caption_style=self, words_per_caption=self.words,
@@ -55,49 +59,49 @@ class EditingStyle:
 CLASSIC = EditingStyle(
     "Классика", 3, .45, .08, True, .085, .68, (255, 214, 0, 255),
     punch_zoom=1.12, sfx=True, grade=GRADE_PUNCHY,
-    tagline="Жёлтая подсветка слова, мягкие наезды, звуки на склейках.")
+    jump_zoom=1.1, tagline="Жёлтая подсветка слова, мягкие наезды, звуки на склейках.")
 
 STYLES: dict[str, EditingStyle] = {
     "classic": CLASSIC,
     "pulse": EditingStyle(
         "Пульс", 1, .30, .045, True, .125, .59, (216, 255, 62, 255), close_zoom=1.14,
         shot_spacing=2.2, animation="bounce", punch_zoom=1.2, sfx=True, grade=GRADE_PUNCHY,
-        tagline="Одно огромное слово, рваный темп, резкие наезды."),
+        jump_zoom=1.16, shake=True, music="energetic", tagline="Одно огромное слово, рваный темп, резкие наезды."),
     "story": EditingStyle(
         "Рассказ", 5, .85, .18, False, .058, .75, WHITE, False, close_zoom=1.045, shot_spacing=7,
         keyword=(255, 226, 150, 255), animation="none", grade=GRADE_CINEMA,
-        tagline="Спокойный темп, белые субтитры фразами, киношный цвет."),
+        motion="light", music="calm", tagline="Спокойный темп, белые субтитры фразами, киношный цвет."),
     "hormozi": EditingStyle(
         "Хормози", 2, .32, .05, True, .11, .62, (255, 230, 0, 255), font="impact",
         keyword=(46, 230, 90, 255), close_zoom=1.1, shot_spacing=2.6, animation="bounce",
         stroke=1 / 7, punch_zoom=1.22, sfx=True, grade=GRADE_PUNCHY,
-        tagline="Жирные субтитры, зелёные ключевые слова, наезд на каждом аргументе."),
+        jump_zoom=1.12, shake=True, music="energetic", tagline="Жирные субтитры, зелёные ключевые слова, наезд на каждом аргументе."),
     "blogger": EditingStyle(
         "Блогер", 3, .40, .07, True, .085, .66, (255, 92, 170, 255), font="rounded",
         keyword=(255, 200, 60, 255), emoji=True, punch_zoom=1.14, sfx=True, grade=GRADE_WARM,
-        tagline="Тёплый цвет, эмодзи к смыслу, розовые акценты."),
+        jump_zoom=1.08, tagline="Тёплый цвет, эмодзи к смыслу, розовые акценты."),
     "podcast": EditingStyle(
         "Подкаст", 4, .60, .12, True, .062, .74, (255, 214, 0, 255), False, font="sans",
         box=(12, 12, 14, 215), stroke=0, animation="none", close_zoom=1.06, shot_spacing=5,
         grade=GRADE_CLEAN,
-        tagline="Субтитры на тёмной плашке, ровный темп — для интервью и подкастов."),
+        motion="light", music="calm", tagline="Субтитры на тёмной плашке, ровный темп — для интервью и подкастов."),
     "expert": EditingStyle(
         "Эксперт", 4, .50, .09, True, .066, .72, WHITE, False, font="sans",
         keyword=(90, 170, 255, 255), stroke=1 / 12, animation="pop", punch_zoom=1.1,
         grade=GRADE_CLEAN, progress=(90, 170, 255, 235),
-        tagline="Чистый деловой вид, синие ключевые слова, полоса прогресса."),
+        jump_zoom=1.06, tagline="Чистый деловой вид, синие ключевые слова, полоса прогресса."),
     "neon": EditingStyle(
         "Неон", 2, .38, .06, True, .1, .62, (0, 240, 255, 255), font="condensed",
         keyword=(255, 60, 220, 255), glow=(0, 200, 255, 200), stroke=1 / 14, animation="bounce",
         punch_zoom=1.16, sfx=True, grade=GRADE_NIGHT,
-        tagline="Светящиеся буквы, ночной цвет, динамика."),
+        jump_zoom=1.1, shake=True, music="energetic", tagline="Светящиеся буквы, ночной цвет, динамика."),
     "sales": EditingStyle(
         "Продажи", 3, .38, .06, True, .088, .66, (255, 64, 64, 255), keyword=(255, 214, 0, 255),
         emoji=True, punch_zoom=1.16, sfx=True, grade=GRADE_PUNCHY, progress=(255, 64, 64, 235),
-        tagline="Красные акценты, цифры крупно, эмодзи и прогресс — для продающих роликов."),
+        jump_zoom=1.12, shake=True, music="energetic", tagline="Красные акценты, цифры крупно, эмодзи и прогресс — для продающих роликов."),
     "minimal": EditingStyle(
         "Минимал", 4, .55, .1, False, .052, .78, WHITE, False, font="light", stroke=0,
         keyword=(255, 255, 255, 255), animation="none", close_zoom=1.0,
         grade="eq=saturation=0.9:contrast=1.03",
-        tagline="Тонкий шрифт без обводки, без эффектов — эстетика и спокойствие."),
+        motion="light", music="calm", tagline="Тонкий шрифт без обводки, без эффектов — эстетика и спокойствие."),
 }

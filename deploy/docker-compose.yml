@@ -1,4 +1,4 @@
-# ReelPilot on one server: the app + Caddy (automatic HTTPS from Let's Encrypt).
+# Hukko on one server: the app + Caddy (automatic HTTPS from Let's Encrypt).
 # Run from this folder:  docker compose up -d --build
 services:
   app:

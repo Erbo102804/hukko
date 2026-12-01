@@ -1,4 +1,4 @@
-# ReelPilot on Hugging Face Spaces (Docker SDK). Built from the bundle made by scripts/deploy_hf.py:
+# Hukko on Hugging Face Spaces (Docker SDK). Built from the bundle made by scripts/deploy_hf.py:
 #   Dockerfile, README.md, requirements.txt, reelpilot/
 FROM python:3.12-slim-bookworm
 

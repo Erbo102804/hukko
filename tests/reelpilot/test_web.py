@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,8 +27,8 @@ def fake_picker(words, max_seconds):
 def app(tmp_path):
     settings = Settings(
         data_dir=tmp_path, secret_key="k" * 32, webhook_secret=SECRET,
-        checkout_urls={"creator": "https://shop.example/buy/abc"},
-        variant_plans={"111": "creator"},
+        paddle_client_token="test_clienttoken",
+        plan_prices={"creator": "pri_creator", "creator_year": "pri_creator_y"},
     )
     return create_app(settings, fake_transcriber, fake_picker, start_worker=False)
 
@@ -43,10 +44,11 @@ def upload(c, name="clip.mp4", data=b"x", lang=""):
     return c.post("/api/videos", files={"file": (name, data, "video/mp4")}, data={"language": lang})
 
 
-def signed(body: dict):
+def signed(body: dict, ts: int | None = None):
     raw = json.dumps(body).encode()
-    sig = hmac.new(SECRET.encode(), raw, hashlib.sha256).hexdigest()
-    return raw, {"X-Signature": sig, "Content-Type": "application/json"}
+    ts = int(time.time()) if ts is None else ts
+    sig = hmac.new(SECRET.encode(), f"{ts}:".encode() + raw, hashlib.sha256).hexdigest()
+    return raw, {"Paddle-Signature": f"ts={ts};h1={sig}", "Content-Type": "application/json"}
 
 
 def test_signup_login_logout_flow(app):
@@ -116,34 +118,50 @@ def test_failed_edit_is_reported(app):
     assert failed["status"] == "failed" and failed["error"]
 
 
-def test_checkout_redirect_carries_user_id(app):
+def test_checkout_page_opens_paddle_with_user_id(app):
     c = client_for(app)
-    r = c.get("/billing/checkout/creator", follow_redirects=False)
-    assert r.status_code == 303
-    assert r.headers["location"].endswith("checkout[custom][user_id]=1")
-    assert c.get("/billing/checkout/pro", follow_redirects=False).status_code == 404
+    assert c.get("/api/me").json()["can_upgrade"] == ["creator"]
+    r = c.get("/billing/checkout/creator")
+    assert r.status_code == 200 and "cdn.paddle.com/paddle/v2/paddle.js" in r.text
+    cfg = json.loads(r.text.split("const cfg = ")[1].split(";\n")[0])
+    assert cfg == {"token": "test_clienttoken", "price": "pri_creator", "email": "a@example.com",
+                   "user": "1", "env": "sandbox", "success": "http://localhost:8000/app?paid=creator"}
+    assert c.get("/billing/checkout/pro").status_code == 404
+    assert c.get("/api/me").json()["periods"] == {"creator": ["month", "year"]}
+    yearly = c.get("/billing/checkout/creator?period=year")
+    assert yearly.status_code == 200 and "$190 в год" in yearly.text and '"price": "pri_creator_y"' in yearly.text
+    assert c.get("/billing/checkout/creator?period=week").status_code == 404
+    plans = {p["id"]: p for p in c.get("/api/plans").json()}
+    assert plans["creator"]["price_year_usd"] == 190 and plans["creator"]["year_discount"] == 17
 
 
-def test_webhook_requires_valid_signature(app):
+def test_webhook_requires_valid_fresh_signature(app):
     c = TestClient(app)
-    raw, headers = signed({"meta": {"event_name": "subscription_created"}})
-    headers["X-Signature"] = "0" * 64
+    raw, headers = signed({"event_type": "subscription.created"})
+    headers["Paddle-Signature"] = headers["Paddle-Signature"].split(";h1=")[0] + ";h1=" + "0" * 64
+    assert c.post("/api/billing/webhook", content=raw, headers=headers).status_code == 401
+    raw, headers = signed({"event_type": "subscription.created"}, ts=int(time.time()) - 3600)
     assert c.post("/api/billing/webhook", content=raw, headers=headers).status_code == 401
 
 
 def test_webhook_upgrades_and_downgrades_plan(app):
     c = client_for(app)
 
-    def send(status):
-        body = {"meta": {"event_name": "subscription_updated", "custom_data": {"user_id": "1"}},
-                "data": {"attributes": {"variant_id": 111, "status": status}}}
+    def send(status, price="pri_creator", user="1"):
+        body = {"event_type": "subscription.updated",
+                "data": {"id": "sub_1", "status": status, "custom_data": {"user_id": user},
+                         "items": [{"price": {"id": price}}]}}
         raw, headers = signed(body)
         return c.post("/api/billing/webhook", content=raw, headers=headers).json()["result"]
 
     assert send("active") == "creator"
     assert c.get("/api/me").json()["limit"] == 30
-    assert send("expired") == "free"
+    assert send("past_due") == "creator"
+    assert send("canceled") == "free"
     assert c.get("/api/me").json()["limit"] == 3
+    assert send("active", price="pri_creator_y") == "creator"          # yearly price, same plan
+    assert send("active", price="pri_unknown") == "free"
+    assert send("active", user="99") == "no_user"
 
 
 @needs_ffmpeg
@@ -218,3 +236,42 @@ def test_pages_version_their_scripts(app):
     html = TestClient(app).get("/app").text
     assert _re.search(r'src="/static/app\.js\?v=[0-9a-f]{10}"', html)
     assert _re.search(r'href="/static/style\.css\?v=[0-9a-f]{10}"', html)
+
+
+def test_upload_in_pieces_then_edit(app, monkeypatch):
+    from reelpilot.web import upload_routes
+    monkeypatch.setattr(upload_routes, "PIECE", 4)
+    c = client_for(app)
+    assert c.post("/api/uploads", json={"name": "notes.txt", "size": 5}).status_code == 400
+    assert c.post("/api/uploads", json={"name": "a.mov", "size": 10 ** 12}).status_code == 413
+    up = c.post("/api/uploads", json={"name": "IMG_1.MOV", "size": 10}).json()
+    assert up["piece"] == 4
+    put = lambda off, data: c.put(f"/api/uploads/{up['id']}?offset={off}", content=data)  # noqa: E731
+    assert put(0, b"abcd").json() == {"offset": 4, "done": False}
+    assert put(0, b"abcd").status_code == 409                       # resume from where the server is
+    assert put(4, b"efghij").status_code == 413                     # piece too big
+    assert put(4, b"efgh").json()["offset"] == 8
+    early = c.post("/api/videos", data={"uploads": json.dumps([up["id"]])})
+    assert early.status_code == 400                                  # not finished yet
+    assert put(8, b"ij").json() == {"offset": 10, "done": True}
+    other = client_for(app, "b@example.com")
+    assert other.post("/api/videos", data={"uploads": json.dumps([up["id"]])}).status_code == 404
+    job = c.post("/api/videos", data={"uploads": json.dumps([up["id"]]), "edit_style": "classic"})
+    assert job.status_code == 201 and job.json()["source_name"] == "IMG_1.MOV"
+    src = app.state.db.job(job.json()["id"])["input_path"]
+    assert open(src, "rb").read() == b"abcdefghij" and src.endswith("source.mov")
+    assert c.post("/api/videos", data={"uploads": json.dumps([up["id"]])}).status_code == 404  # used once
+
+
+def test_reedit_same_upload_for_free(app):
+    c = client_for(app)
+    job = upload(c).json()
+    assert c.post(f"/api/videos/{job['id']}/reedit", json={}).status_code == 409   # still queued
+    app.state.db.update_job(job["id"], status="done", result='{"output_seconds": 1}')
+    assert c.post(f"/api/videos/{job['id']}/reedit", json={"edit_style": "nope"}).status_code == 400
+    r = c.post(f"/api/videos/{job['id']}/reedit", json={"edit_style": "neon"})
+    assert r.status_code == 200 and r.json()["status"] == "queued" and r.json()["edit_style"] == "neon"
+    assert r.json()["result"] is None
+    assert c.get("/api/me").json()["used"] == 1                       # no extra quota spent
+    other = client_for(app, "b@example.com")
+    assert other.post(f"/api/videos/{job['id']}/reedit", json={}).status_code == 404

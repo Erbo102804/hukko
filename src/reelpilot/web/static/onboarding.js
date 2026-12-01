@@ -18,9 +18,9 @@
 
   function highlight(id, tab) {
     if (tab) document.querySelector(`.ideas-tabs [data-tab="${tab}"]`)?.click();
-    const el = $(id);
+    const el = window.rpShow ? window.rpShow(id) : $(id);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!window.rpShow) el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.classList.remove("pulse");
     void el.offsetWidth;
     el.classList.add("pulse");

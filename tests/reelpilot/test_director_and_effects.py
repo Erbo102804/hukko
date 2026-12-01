@@ -136,7 +136,11 @@ def test_plan_respects_style_limits():
     data = {"notes": "", "retakes": [{"first": 2, "last": 4}, {"first": 3, "last": 5}, {"first": 18, "last": 19}],
             "emphasis": [6, 7, 9], "punch": [6, 7, 8, 16], "emoji": [{"word": 9, "emoji": "🔥"}]}
     hormozi = parse_plan(data, words, STYLES["hormozi"])
-    assert hormozi.retakes == [(2, 4)]           # overlapping and video-ending retakes dropped
+    assert hormozi.retakes == [(2, 4), (18, 19)]  # overlapping dropped; trailing chatter may go
+    everything = parse_plan({"retakes": [{"first": 0, "last": 19}]}, words)
+    assert everything.retakes == []                # never the whole video
+    greedy = parse_plan({"retakes": [{"first": a, "last": a + 4} for a in (0, 5, 10, 15)]}, words)
+    assert sum(b - a + 1 for a, b in greedy.retakes) <= 8   # at most 40% of the speech
     assert hormozi.emphasis == [6, 9]            # never two accented words in a row
     assert hormozi.punch == [6, 16]              # spaced by the style's rhythm
     assert hormozi.emoji == {}                   # this style has no emoji

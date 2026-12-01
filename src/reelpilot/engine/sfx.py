@@ -52,11 +52,17 @@ def pop(seconds: float = .09) -> np.ndarray:
 
 
 def build_track(total: float, cuts: list[float], punches: list[float], path: Path,
-                min_gap: float = 1.0) -> Path | None:
-    """Write a mono WAV with effects placed on the output timeline. None if nothing to add."""
+                min_gap: float = 1.0, pops: list[float] = ()) -> Path | None:
+    """Write a mono WAV with effects placed on the output timeline. None if nothing to add.
+
+    hits on punch words, pops when a graphic lands, whooshes on cuts (not on top of the others).
+    """
     events: list[tuple[float, np.ndarray, float]] = []
     for t in sorted(punches):
         events.append((t - .02, hit(), .30))
+    for t in sorted(pops):
+        if all(abs(t - e[0]) >= .3 for e in events):
+            events.append((t, pop(), .22))
     for t in sorted(cuts):
         if all(abs(t - e[0]) >= min_gap for e in events):
             events.append((t - .16, whoosh(), .16))  # swell peaks right on the cut

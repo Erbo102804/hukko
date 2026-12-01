@@ -116,16 +116,32 @@ def _emoji(symbol: str, size: int) -> Image.Image | None:
     return None
 
 
+def _layout(draw, words: tuple[str, ...], font, space: float, max_w: float) -> list[list[int]]:
+    """Word indices per line, greedy, at a fixed font size."""
+    lines: list[list[int]] = []
+    width = 0.0
+    for i, t in enumerate(words):
+        w = draw.textlength(t, font=font)
+        if lines and width + space + w <= max_w:
+            lines[-1].append(i)
+            width += space + w
+        else:
+            lines.append([i])
+            width = w
+    return lines
+
+
 def _fit(draw: ImageDraw.ImageDraw, words: tuple[str, ...], style: EditingStyle, width: int):
+    """Keep the style's size and wrap to a second line; shrink only if that is still too wide."""
     size = int(width * style.size)
     while True:
         font = _font(style.font, size)
         space = draw.textlength(" ", font=font)
-        widths = [draw.textlength(t, font=font) for t in words]
-        total = sum(widths) + space * (len(widths) - 1)
-        if total <= width * 0.88 or size < 24:
-            return size, font, space, widths, total
-        size = int(size * 0.92)
+        lines = _layout(draw, words, font, space, width * 0.86)
+        widest = max(draw.textlength(t, font=font) for t in words) if words else 0
+        if (len(lines) <= 2 and widest <= width * 0.86) or size < 24:
+            return size, font, space, lines
+        size = int(size * 0.93)
 
 
 def render_frame(event: CaptionEvent | None, width: int, height: int,
@@ -134,39 +150,54 @@ def render_frame(event: CaptionEvent | None, width: int, height: int,
     if event is None:
         return img
     draw = ImageDraw.Draw(img)
-    size, font, space, widths, total = _fit(draw, event.words, style, width)
+    size, font, space, lines = _fit(draw, event.words, style, width)
     stroke = round(size * style.stroke)
     keyword = style.keyword or style.accent
     ascent, descent = font.getmetrics()
     line_h = ascent + descent
-    x0 = (width - total) / 2
-    y = height * style.position - line_h / 2
+    gap = line_h * .02
+    block_h = line_h * len(lines) + gap * (len(lines) - 1)
+    top = height * style.position - block_h / 2
 
-    if style.box:
-        pad_x, pad_y = size * .45, size * .28
-        draw.rounded_rectangle((x0 - pad_x, y - pad_y, x0 + total + pad_x, y + line_h + pad_y),
-                               radius=size * .35, fill=style.box)
-
-    # word placements; the active word may be scaled around its own centre
-    placed = []
-    x = x0
-    # The popping word is wider: lay the line out again so it never overlaps its neighbours.
+    # the popping word is drawn bigger: its line is laid out again so it never overlaps neighbours
     fonts = [(font, stroke)] * len(event.words)
     if scale != 1.0 and 0 <= event.active < len(event.words):
         fonts[event.active] = (_font(style.font, max(8, round(size * scale))), round(stroke * scale))
-        widths = [draw.textlength(t, font=f) for t, (f, _) in zip(event.words, fonts)]
-        x = (width - (sum(widths) + space * (len(widths) - 1))) / 2
-    for i, (text, w) in enumerate(zip(event.words, widths)):
-        if i == event.active:
-            color = style.accent
-        elif i < len(event.keys) and event.keys[i]:
-            color = keyword
-        else:
-            color = WHITE
-        f, s = fonts[i]
-        a2, d2 = f.getmetrics()
-        placed.append((x, y + line_h / 2 - (a2 + d2) / 2, text, f, s, color))
-        x += w + space
+    placed = []
+    boxes = []
+    for li, line in enumerate(lines):
+        widths = [draw.textlength(event.words[i], font=fonts[i][0]) for i in line]
+        total = sum(widths) + space * (len(widths) - 1)
+        x = (width - total) / 2
+        y = top + li * (line_h + gap)
+        boxes.append((x, y, x + total, y + line_h))
+        for i, w in zip(line, widths):
+            if i == event.active:
+                color = style.accent
+            elif i < len(event.keys) and event.keys[i]:
+                color = keyword
+            else:
+                color = WHITE
+            f, s = fonts[i]
+            a2, d2 = f.getmetrics()
+            placed.append((x, y + line_h / 2 - (a2 + d2) / 2, event.words[i], f, s, color))
+            x += w + space
+
+    if style.box:
+        pad_x, pad_y = size * .45, size * .28
+        for x0, y0, x1, y1 in boxes:
+            draw.rounded_rectangle((x0 - pad_x, y0 - pad_y, x1 + pad_x, y1 + pad_y),
+                                   radius=size * .35, fill=style.box)
+    y = top
+    # a soft shadow under outlined text lifts it off busy backgrounds, like pro captions
+    if not style.box and stroke:
+        shade = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shade)
+        for px, py, text, f, s, _ in placed:
+            sd.text((px + size * .05, py + size * .07), text, font=f, fill=(0, 0, 0, 170),
+                    stroke_width=s, stroke_fill=(0, 0, 0, 170))
+        img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(size / 14)))
+        draw = ImageDraw.Draw(img)
 
     if style.glow:
         glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))

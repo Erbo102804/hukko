@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Hukko: запустить всё",
+      "dependsOn": ["Сервер hukko.app", "Туннель hukko.app"],
+      "dependsOrder": "parallel",
+      "runOptions": { "runOn": "folderOpen" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Сервер hukko.app",
+      "type": "shell",
+      "command": "${workspaceFolder}/src/reelpilot/.venv/bin/python -m reelpilot.web",
+      "options": {
+        "cwd": "${workspaceFolder}/src",
+        "env": {
+          "PUBLIC_URL": "https://hukko.app",
+          "OPERATOR_NAME": "ИП Жаркынбаев",
+          "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
+          "HOST": "127.0.0.1",
+          "PORT": "8000",
+          "PADDLE_PRICE_CREATOR": "pri_01m891jxjrav949hhqbnk596cc",
+          "PADDLE_PRICE_PRO": "pri_01m891kczaps95ztycht4ctqjs",
+          "PADDLE_PRICE_CREATOR_YEAR": "pri_01m894yqpvkma0fde0r549rywv",
+          "PADDLE_PRICE_PRO_YEAR": "pri_01m894z1yfzvzty5gdtznppe7w"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^__never__$" },
+        "background": { "activesBegin": true, "beginsPattern": ".", "endsPattern": "Uvicorn running|Application startup complete" }
+      },
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "Туннель hukko.app",
+      "type": "shell",
+      "command": "cloudflared tunnel --protocol http2 run hukko",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^__never__$" },
+        "background": { "activesBegin": true, "beginsPattern": ".", "endsPattern": "Registered tunnel connection" }
+      },
+      "presentation": { "panel": "dedicated", "reveal": "silent" }
+    },
+    {
+      "label": "Тесты Hukko",
+      "type": "shell",
+      "command": "src/reelpilot/.venv/bin/python -m pytest tests/reelpilot -q",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

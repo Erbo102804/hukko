@@ -199,3 +199,80 @@ def cut_points(segments: list[Segment], min_skip: float = .05, min_gap: float = 
         if abs(cur.start - prev.end) >= min_skip and (not points or offset - points[-1] >= min_gap):
             points.append(round(offset, 3))
     return points
+
+
+def dead_air(changes: list[float], total: float, max_gap: float = 3.5,
+             hold: float = 1.6) -> list[Segment]:
+    """Retention pass: wherever the picture would stay the same for longer than `max_gap`
+    (no cut, zoom, cutaway or graphic), add a short re-framing in the middle of the gap.
+
+    Editors keep something changing every 2-4 seconds; a static shot is where people swipe.
+    The first second is left alone (the hook has its own energy).
+    """
+    marks = sorted({round(t, 3) for t in changes if 0 <= t <= total} | {0.0, round(total, 3)})
+    out: list[Segment] = []
+    for a, b in zip(marks, marks[1:]):
+        gap = b - a
+        if gap <= max_gap:
+            continue
+        pieces = int(gap // max_gap)            # a long monologue gets several changes
+        step = gap / (pieces + 1)
+        for k in range(1, pieces + 1):
+            mid = a + step * k
+            start = max(1.0, mid - hold / 2)
+            end = min(total, start + min(hold, step * .8))
+            if end - start >= .6:
+                out.append(Segment(round(start, 3), round(end, 3)))
+    return out
+
+
+def place_hook(hook: Segment, body: list[Segment], max_seconds: float,
+               near: float = 7.0, preamble: float = 0.0) -> tuple[list[Segment], str]:
+    """Decide how the strongest line opens the reel, the way an editor would:
+
+    - already at the very start: nothing to do ("start")
+    - within the first `preamble` seconds: cut the warm-up before it, the reel opens on it ("trim");
+      off by default — those first words are usually real content (the director cuts true fluff)
+    - within the first `near` seconds: leave it, it comes soon anyway ("near")
+    - later: replay it up front as a teaser, then the whole video ("teaser")
+    Never play the same line twice within a few seconds — viewers hear that as a mistake.
+    """
+    if not body:
+        return body, "start"
+    at = 0.0                                   # output time where the hook begins
+    for seg in body:
+        if seg.end <= hook.start:
+            at += seg.duration
+        elif seg.start < hook.start:
+            at += hook.start - seg.start
+            break
+        else:
+            break
+    if at <= .25:
+        return body, "start"
+    if at <= preamble:
+        trimmed = []
+        for seg in body:
+            if seg.end <= hook.start:
+                continue
+            trimmed.append(Segment(max(seg.start, hook.start), seg.end))
+        return (trimmed or body), "trim"
+    total = sum(seg.duration for seg in body)
+    # in a short reel the line comes soon anyway: hearing it twice within seconds sounds like a mistake
+    if at <= max(near, min(20.0, total * .6)):
+        return body, "near"
+    teaser = clip_hook(hook, body, max_seconds)
+    return (teaser + body if teaser else body), "teaser"
+
+
+def word_gaps(words: list[Word], max_gap: float = .45, air: float = .12) -> list[Segment]:
+    """Pauses between words longer than `max_gap`, as spans to cut (leaving `air` on both sides).
+
+    The silence detector listens to loudness, so a noisy room (fan, street, AC) hides pauses;
+    word timings show them anyway.
+    """
+    spans = []
+    for prev, nxt in zip(words, words[1:]):
+        if nxt.start - prev.end > max_gap:
+            spans.append(Segment(round(prev.end + air, 3), round(nxt.start - air, 3)))
+    return spans

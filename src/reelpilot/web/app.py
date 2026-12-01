@@ -1,9 +1,10 @@
-"""HTTP API + static pages for the ReelPilot web cabinet."""
+"""HTTP API + static pages for the Hukko web cabinet."""
 from __future__ import annotations
 
 import hashlib
 import html
 import json
+import logging
 import shutil
 import re
 import time
@@ -29,7 +30,7 @@ from .jobs import Worker
 from .publisher import Publisher
 from .trends import REGIONS, Trends
 from .viral import NICHES, REGIONS as VIRAL_REGIONS, ViralError, YouTubeTrends
-from .strategy import StrategyError, fetch_channel, parse_channel, reelpilot_material
+from . import billing_routes, profile_routes, storyboard, strategy_routes, upload_routes
 from .tokens import TokenBox
 from .platforms import Platform, Tokens
 
@@ -37,6 +38,7 @@ STATIC = Path(__file__).parent / "static"
 COOKIE = "rp_session"
 LANGS = {"ru", "en", "uk", "kk", "ky", "uz", "es", "de", "fr", "tr"}
 CHUNK = 1024 * 1024
+report_log = logging.getLogger("hukko.client")
 MAX_PARTS = 10
 
 
@@ -45,10 +47,14 @@ class Credentials(BaseModel):
     password: str
 
 
-class StrategyRequest(BaseModel):
-    channel: str = ""
-    niche: str = ""
-    region: str = "KZ"
+def _hints(raw: str) -> list[str]:
+    """Stock queries from the storyboard: ';'-separated, short, plain words only."""
+    out = []
+    for part in raw.split(";"):
+        q = re.sub(r"[^\w \-]", "", part).strip()[:60]
+        if q and q not in out:
+            out.append(q)
+    return out[:8]
 
 
 class RateLimiter:
@@ -70,6 +76,10 @@ def _display_name(name: str | None) -> str:
     return re.sub(r"[^\w.\- ()]+", "_", stem)[:120] or "video"
 
 
+class ReEdit(BaseModel):
+    edit_style: str = ""      # empty = keep the style the reel was made with
+
+
 def job_view(job: dict, posts: list[dict] = ()) -> dict:
     result = json.loads(job["result"]) if job["result"] else None
     if result:
@@ -87,15 +97,15 @@ def create_app(settings: Settings, transcriber: Transcriber,
                hook_picker: HookPicker | None = None, start_worker: bool = True,
                platforms: list[Platform] = (),
                director=None, viral: YouTubeTrends | None = None, coach=None,
-               strategist=None) -> FastAPI:
+               strategist=None, stock=None, storyboarder=None, auditor=None, reviewer=None) -> FastAPI:
     db = Database(settings.data_dir / "reelpilot.db")
-    worker = Worker(db, transcriber, hook_picker, director)
+    worker = Worker(db, transcriber, hook_picker, director, stock, reviewer)
     box = TokenBox(settings.secret_key)
     by_key = {p.key: p for p in platforms}
     publisher = Publisher(db, box, by_key, settings.secret_key)
     uploads = settings.data_dir / "uploads"
     auth_limit = RateLimiter(per_minute=10)
-    app = FastAPI(title="ReelPilot", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Hukko", docs_url=None, redoc_url=None)
     app.state.db, app.state.worker, app.state.publisher = db, worker, publisher
 
     if start_worker:
@@ -118,7 +128,16 @@ def create_app(settings: Settings, transcriber: Transcriber,
 
     def me_view(user: dict) -> dict:
         return {"email": user["email"], **billing.usage(db, user),
-                "can_upgrade": sorted(settings.checkout_urls)}
+                **upgrade_options()}
+
+    def upgrade_options() -> dict:
+        """Which paid plans and billing periods can be bought right now."""
+        if not settings.paddle_client_token:
+            return {"can_upgrade": [], "periods": {}}
+        plans = sorted({k.split("_")[0] for k in settings.plan_prices})
+        return {"can_upgrade": plans,
+                "periods": {p: [per for per in billing.PERIODS if billing.price_key(p, per) in settings.plan_prices]
+                            for p in plans}}
 
     trends = Trends()
 
@@ -151,49 +170,6 @@ def create_app(settings: Settings, transcriber: Transcriber,
         except ViralError as exc:
             raise HTTPException(503, str(exc)) from exc
 
-    @app.get("/api/strategy")
-    def strategy_state(user: dict = Depends(current_user)):
-        latest = db.latest_strategy(user["id"])
-        return {"available": strategist is not None, "youtube": viral is not None,
-                "reels": len(reelpilot_material(db.jobs_for(user["id"]))),
-                "latest": {k: latest[k] for k in ("channel", "niche", "data", "created_at")} if latest else None}
-
-    @app.post("/api/strategy")
-    def strategy_run(body: StrategyRequest, user: dict = Depends(current_user)):
-        if strategist is None:
-            raise HTTPException(404, "Анализ контента ещё не настроен на сервере")
-        latest = db.latest_strategy(user["id"])
-        if latest and time.time() - latest["created_at"] < 600:
-            raise HTTPException(429, "Стратегию можно обновлять раз в 10 минут")
-        channel = body.channel.strip()
-        if channel:
-            if viral is None:
-                raise HTTPException(400, "Чтение YouTube-канала ещё не настроено на сервере")
-            try:
-                parse_channel(channel)
-            except ValueError as exc:
-                raise HTTPException(400, str(exc)) from exc
-        niche = body.niche if body.niche in NICHES else ""
-        reels = reelpilot_material(db.jobs_for(user["id"]))
-        if not reels and not channel:
-            raise HTTPException(400, "Укажите свой YouTube-канал или смонтируйте хотя бы один ролик")
-        try:
-            channel_data = fetch_channel(viral, channel) if channel else None
-        except (StrategyError, ViralError) as exc:
-            raise HTTPException(400, str(exc)) from exc
-        cached = viral.cache.get((niche, body.region, "")) if (viral and niche) else None
-        try:
-            data = strategist(reels, channel_data, NICHES[niche][0] if niche else "",
-                              (cached or {}).get("items"))
-        except StrategyError as exc:
-            raise HTTPException(502, str(exc)) from exc
-        if channel_data:
-            data["channel"] = {"title": channel_data["title"], "subscribers": channel_data["subscribers"],
-                               "videos": len(channel_data["videos"])}
-        data["reels"] = len(reels)
-        db.save_strategy(user["id"], channel, niche, data)
-        return {"channel": channel, "niche": niche, "data": data, "created_at": time.time()}
-
     # --- pages ---
     def render_page(name: str) -> HTMLResponse:
         """Serve a page with ?v=<content hash> on its scripts and styles, so a new release is never
@@ -215,7 +191,7 @@ def create_app(settings: Settings, transcriber: Transcriber,
 
     contact = settings.support_email or "support@" + (urlsplit(settings.public_url).hostname or "localhost")
     legal_values = {"OPERATOR": settings.operator_name, "EMAIL": contact,
-                    "SITE": settings.public_url.rstrip("/"), "UPDATED": "24 ноября 2026"}
+                    "SITE": settings.public_url.rstrip("/"), "UPDATED": "25 ноября 2026"}
 
     def legal_page(page: str):
         def view():
@@ -225,8 +201,24 @@ def create_app(settings: Settings, transcriber: Transcriber,
             return HTMLResponse(text)
         return view
 
-    for page in ("privacy", "terms", "data-deletion"):
+    for page in ("privacy", "terms", "data-deletion", "refund"):
         app.add_api_route(f"/{page}", legal_page(page), methods=["GET"], include_in_schema=False)
+
+    @app.post("/api/client-report", include_in_schema=False)
+    async def client_report(request: Request):
+        """Diagnostics from the upload page (file count/types, browser): no names, no contents."""
+        raw = (await request.body())[:8000]
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return {"ok": False}
+        if isinstance(data, dict):
+            report_log.info("client report: %s", json.dumps(data, ensure_ascii=False)[:2000])
+        return {"ok": True}
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(STATIC / "favicon.ico", media_type="image/x-icon")
 
     @app.get("/health")
     def health():
@@ -290,18 +282,28 @@ def create_app(settings: Settings, transcriber: Transcriber,
     @app.post("/api/videos", status_code=201)
     def upload(file: UploadFile | None = File(None), files: list[UploadFile] | None = File(None),
                language: str = Form(""), edit_style: str = Form("classic"),
+               broll: bool = Form(True), broll_hints: str = Form(""), upload_list: str = Form("", alias="uploads"),
                user: dict = Depends(current_user)):
-        """One file, or several clips (`files`, in order) that are joined into one reel."""
+        """One file, or several clips (`files`, in order) that are joined into one reel.
+
+        Big phone videos come as `uploads`: ids of files already sent in pieces (upload_routes).
+        """
+        try:
+            upload_ids = [str(x) for x in json.loads(upload_list)] if upload_list.strip() else []
+        except ValueError:
+            raise HTTPException(400, "Неверный список загрузок") from None
         incoming = [f for f in (files or []) if f.filename] or ([file] if file and file.filename else [])
-        if not incoming:
+        if not incoming and not upload_ids:
             raise HTTPException(400, "Выберите видеофайл")
-        if len(incoming) > MAX_PARTS:
+        if max(len(incoming), len(upload_ids)) > MAX_PARTS:
             raise HTTPException(400, f"Можно загрузить до {MAX_PARTS} файлов за раз")
         if billing.usage(db, user)["left"] <= 0:
             raise HTTPException(402, "Лимит видео на этот месяц исчерпан — повысьте тариф")
         if edit_style not in STYLES:
             raise HTTPException(400, "Выберите один из доступных стилей монтажа")
-        suffixes = [Path(f.filename or "").suffix.lower() for f in incoming]
+        pieces = upload_routes.claim(uploads, user["id"], upload_ids) if upload_ids else []
+        filenames = [name for _p, name in pieces] or [f.filename or "" for f in incoming]
+        suffixes = [Path(n).suffix.lower() for n in filenames]
         if any(s not in ALLOWED_SUFFIXES for s in suffixes):
             raise HTTPException(400, f"Формат не поддерживается. Можно: {', '.join(sorted(ALLOWED_SUFFIXES))}")
         lang = language.strip().lower() or None
@@ -313,25 +315,36 @@ def create_app(settings: Settings, transcriber: Transcriber,
         folder.mkdir(parents=True)
         limit, size = settings.max_upload_mb * CHUNK, 0   # the limit covers all clips together
         saved: list[Path] = []
-        for n, (f, suffix) in enumerate(zip(incoming, suffixes)):
-            target = folder / (f"source{suffix}" if len(incoming) == 1 else f"part_{n:02d}{suffix}")
-            with target.open("wb") as out:
-                while chunk := f.file.read(CHUNK):
-                    size += len(chunk)
-                    if size > limit:
-                        out.close()
-                        shutil.rmtree(folder, ignore_errors=True)
-                        raise HTTPException(413, f"Файлы больше {settings.max_upload_mb} МБ вместе")
-                    out.write(chunk)
+        count = len(filenames)
+        for n, suffix in enumerate(suffixes):
+            target = folder / (f"source{suffix}" if count == 1 else f"part_{n:02d}{suffix}")
+            if pieces:
+                size += pieces[n][0].stat().st_size
+                if size > limit:
+                    shutil.rmtree(folder, ignore_errors=True)
+                    raise HTTPException(413, f"Файлы больше {settings.max_upload_mb} МБ вместе")
+                shutil.move(str(pieces[n][0]), target)
+            else:
+                with target.open("wb") as out:
+                    while chunk := incoming[n].file.read(CHUNK):
+                        size += len(chunk)
+                        if size > limit:
+                            out.close()
+                            shutil.rmtree(folder, ignore_errors=True)
+                            raise HTTPException(413, f"Файлы больше {settings.max_upload_mb} МБ вместе")
+                        out.write(chunk)
             saved.append(target)
+        if upload_ids:
+            upload_routes.release(uploads, user["id"], upload_ids)
 
-        names = [_display_name(f.filename) for f in incoming]
+        names = [_display_name(n) for n in filenames]
         source_name = names[0] if len(names) == 1 else f"{len(names)} файла: " + ", ".join(names)
         db.create_job({"id": job_id, "user_id": user["id"], "source_name": source_name[:200],
                        "input_path": str(saved[0] if len(saved) == 1 else folder / "source.mp4"),
                        "parts": [str(p) for p in saved] if len(saved) > 1 else [],
                        "output_path": str(folder / "reel.mp4"),
-                       "language": lang, "edit_style": edit_style})
+                       "language": lang, "edit_style": edit_style,
+                       "broll": {"on": broll, "hints": _hints(broll_hints)}})
         worker.submit(job_id)
         return job_view(db.job(job_id))
 
@@ -350,6 +363,38 @@ def create_app(settings: Settings, transcriber: Transcriber,
         job = own_job(job_id, user)
         return job_view(job, db.posts_for_job(job["id"]))
 
+    @app.post("/api/videos/{job_id}/reedit")
+    def reedit(job_id: str, body: ReEdit, user: dict = Depends(current_user)):
+        """Edit the same upload again with the current editor (optionally another style).
+
+        Free: it is the same video, so it does not use the plan's monthly quota.
+        """
+        job = own_job(job_id, user)
+        if job["status"] in ("queued", "processing"):
+            raise HTTPException(409, "Ролик ещё монтируется")
+        style = body.edit_style or job["edit_style"]
+        if style not in STYLES:
+            raise HTTPException(400, "Выберите один из доступных стилей монтажа")
+        if not Path(job["input_path"]).exists():
+            raise HTTPException(410, "Исходник этого ролика уже удалён — загрузите видео заново")
+        db.update_job(job_id, status="queued", stage=None, error=None, result=None, edit_style=style)
+        db.log_event(user["id"], "reedit", {"job": job_id, "style": style})
+        worker.submit(job_id)
+        return job_view(db.job(job_id))
+
+    @app.delete("/api/videos/{job_id}")
+    def delete_video(job_id: str, user: dict = Depends(current_user)):
+        """Erase the files and hide the reel. It still counts toward this month's plan."""
+        job = own_job(job_id, user)
+        if job["status"] in ("queued", "processing"):
+            raise HTTPException(409, "Ролик ещё монтируется — удалите его, когда он будет готов")
+        folder = (uploads / str(user["id"]) / job["id"]).resolve()
+        if folder.parent.parent == uploads.resolve() and folder.is_dir():   # never outside uploads
+            shutil.rmtree(folder, ignore_errors=True)
+        db.mark_job_deleted(job["id"])
+        db.log_event(user["id"], "video_deleted", {"job": job["id"]})
+        return {"ok": True}
+
     @app.get("/api/videos/{job_id}/file")
     def video_file(job_id: str, download: bool = False, user: dict = Depends(current_user)):
         job = own_job(job_id, user)
@@ -359,6 +404,11 @@ def create_app(settings: Settings, transcriber: Transcriber,
         name = f"{Path(job['source_name']).stem}_reel.mp4" if download else None
         return FileResponse(path, media_type="video/mp4", filename=name)
 
+    storyboard.register(app, storyboarder=storyboarder, stock=stock, current_user=current_user)
+    strategy_routes.register(app, db=db, viral=viral, strategist=strategist, platforms=by_key,
+                             publisher=publisher, current_user=current_user)
+    profile_routes.register(app, db=db, viral=viral, auditor=auditor, platforms=by_key,
+                            publisher=publisher, current_user=current_user)
     social.register(app, secret_key=settings.secret_key, db=db, box=box, publisher=publisher,
                     platforms=by_key, current_user=current_user, own_job=own_job)
 
@@ -371,26 +421,10 @@ def create_app(settings: Settings, transcriber: Transcriber,
 
     @app.get("/api/plans")
     def plans():
-        return [vars(p) for p in billing.PLANS.values()]
+        return [{**vars(p), "year_discount": billing.year_discount(p)} for p in billing.PLANS.values()]
 
-    @app.get("/billing/checkout/{plan}", include_in_schema=False)
-    def checkout(plan: str, user: dict = Depends(current_user)):
-        url = settings.checkout_urls.get(plan)
-        if not url:
-            raise HTTPException(404, "Оплата этого тарифа пока не подключена")
-        sep = "&" if "?" in url else "?"
-        return RedirectResponse(f"{url}{sep}checkout[custom][user_id]={user['id']}", status_code=303)
-
-    @app.post("/api/billing/webhook")
-    async def webhook(request: Request):
-        body = await request.body()
-        if not billing.verify_signature(body, request.headers.get("X-Signature"), settings.webhook_secret):
-            raise HTTPException(401, "Bad signature")
-        try:
-            payload = json.loads(body)
-        except ValueError:
-            raise HTTPException(400, "Bad JSON")
-        return {"result": billing.apply_webhook(db, payload, settings.variant_plans)}
+    billing_routes.register(app, db=db, settings=settings, current_user=current_user)
+    upload_routes.register(app, root=uploads, max_mb=settings.max_upload_mb, current_user=current_user)
 
     @app.middleware("http")
     async def revalidate_code(request: Request, call_next):

@@ -31,8 +31,8 @@ def test_end_to_end_cuts_silence_makes_vertical_and_adds_hook(talking_video, tmp
     info = probe(out)
     assert (info.width, info.height) == (1080, 1920)
     assert info.has_audio
-    # 6s source minus ~2s silence (+ padding), plus a ~0.7s hook teaser
-    assert 4.0 < result.output_seconds < 5.6
+    # 6s source minus ~2s silence (+ padding); the hook line comes within seconds, so no replay
+    assert 2.0 < result.output_seconds < 4.5
     assert result.cuts == 1
     meta = json.loads(out.with_suffix(".json").read_text())
     assert meta["hook"]["caption"] == "Смотри до конца"

@@ -78,7 +78,9 @@
   }
 
   // "Film it": pick the suggested style and show the script above the upload box
-  window.rpShoot = (label, plan) => {
+  // "Снять это": pick the style, show the plan at once, then ask for a storyboard with stock cutaways.
+  let boardRun = 0;
+  window.rpShoot = async (label, plan) => {
     const input = document.querySelector(`[name="edit_style"][value="${plan.style}"]`);
     if (input) {
       input.checked = true;
@@ -86,10 +88,45 @@
       input.closest(".reel")?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
     const tip = $("shoot-tip");
+    const run = ++boardRun;
+    window.rpBrollHints = "";
     tip.innerHTML = `<b>Ваш сценарий ${esc(label)}</b><br>Начните с: «${esc(plan.first_line)}»
-      <ol>${plan.beats.map((b) => `<li>${esc(b)}</li>`).join("")}</ol>Снимите на телефон и загрузите сюда.`;
+      <ol>${plan.beats.map((b) => `<li>${esc(b)}</li>`).join("")}</ol>
+      <p class="muted" id="board-status">Расписываю по кадрам и подбираю перебивки…</p>`;
     tip.hidden = false;
-    $("drop").scrollIntoView({ behavior: "smooth", block: "center" });
+    (window.rpShow ? window.rpShow("shoot-tip", "start") : $("drop").scrollIntoView({ behavior: "smooth", block: "center" }));
+    try {
+      const board = await api("/api/storyboard", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: label.replace(/[«»]/g, "").slice(0, 200), first_line: plan.first_line || "",
+          beats: (plan.beats || []).slice(0, 8), format: plan.format || "" }) });
+      if (run !== boardRun) return;
+      let at = 0;
+      const shots = board.shots.map((s) => {
+        const from = at;
+        at += s.seconds;
+        const stock = s.previews.map((p) => `<figure>
+            <video src="${esc(p.video)}" poster="${esc(p.image)}" muted loop playsinline preload="none"
+                   onmouseenter="this.play().catch(()=>{})" onmouseleave="this.pause()"></video>
+            <figcaption><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.author || p.site)}</a></figcaption></figure>`).join("");
+        return `<div class="shot"><div class="shot-time">${Math.round(from)}–${Math.round(at)} с</div><div>
+          <p class="shot-say">«${esc(s.say)}»</p>
+          ${s.on_screen ? `<span class="shot-text">${esc(s.on_screen)}</span>` : ""}
+          ${s.cutaway ? `<p class="muted">Перебивка: ${esc(s.cutaway)}</p>` : ""}
+          ${stock ? `<div class="stock-row">${stock}</div>` : ""}</div></div>`;
+      }).join("");
+      window.rpBrollHints = board.shots.map((s) => s.query).filter(Boolean).join(";");
+      const site = { Pixabay: "https://pixabay.com", Pexels: "https://www.pexels.com" }[board.stock];
+      const credit = board.stock ? `<p class="muted">Видео перебивок: <a href="${site}" target="_blank" rel="noopener">${esc(board.stock)}</a>.
+        Говорите на камеру по кадрам — при монтаже я сам вставлю перебивки.</p>` : "";
+      tip.innerHTML = `<b>Раскадровка: ${esc(board.title || label)}</b>
+        <div class="board">${shots}</div>
+        ${board.tips.length ? `<p><b>Как снять</b></p><ul>${board.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+        ${credit}<p>Снимите на телефон и загрузите сюда.</p>`;
+    } catch (e) {
+      if (run !== boardRun) return;
+      const st = document.getElementById("board-status");
+      if (st) st.textContent = `Раскадровку сделать не получилось: ${e.message}. Снимайте по пунктам выше.`;
+    }
   };
 
   list.addEventListener("click", (e) => {

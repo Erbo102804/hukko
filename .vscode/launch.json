@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Hukko: сервер (hukko.app)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "reelpilot.web",
+      "cwd": "${workspaceFolder}/src",
+      "python": "${workspaceFolder}/src/reelpilot/.venv/bin/python",
+      "env": {
+        "PUBLIC_URL": "https://hukko.app",
+        "OPERATOR_NAME": "ИП Жаркынбаев",
+        "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
+        "PADDLE_PRICE_CREATOR": "pri_01m891jxjrav949hhqbnk596cc",
+        "PADDLE_PRICE_PRO": "pri_01m891kczaps95ztycht4ctqjs",
+        "PADDLE_PRICE_CREATOR_YEAR": "pri_01m894yqpvkma0fde0r549rywv",
+        "PADDLE_PRICE_PRO_YEAR": "pri_01m894z1yfzvzty5gdtznppe7w"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Hukko: локально (localhost:8010, тестовая база)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "reelpilot.web",
+      "cwd": "${workspaceFolder}/src",
+      "python": "${workspaceFolder}/src/reelpilot/.venv/bin/python",
+      "env": { "PORT": "8010", "REELPILOT_DATA": "${env:HOME}/.hukko-preview" },
+      "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Hukko: всё сразу (сервер + туннель)",
+      "configurations": ["Hukko: сервер (hukko.app)"],
+      "preLaunchTask": "Туннель hukko.app",
+      "stopAll": true
+    }
+  ]
+}

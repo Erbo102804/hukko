@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS strategies (
     data TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    platform TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
@@ -81,7 +88,9 @@ MIGRATIONS = [
     ("jobs", "edit_style", "TEXT NOT NULL DEFAULT 'classic'"),
     ("accounts", "external_id", "TEXT"),
     ("posts", "options", "TEXT NOT NULL DEFAULT '{}'"),
-    ("jobs", "parts", "TEXT NOT NULL DEFAULT '[]'"),   # several uploaded clips, joined before editing
+    ("jobs", "parts", "TEXT NOT NULL DEFAULT '[]'"),
+    ("jobs", "broll", "TEXT NOT NULL DEFAULT '{}'"),
+    ("jobs", "deleted", "INTEGER NOT NULL DEFAULT 0"),   # hidden + files erased, still counts toward the plan   # {"on": bool, "hints": [stock queries]}   # several uploaded clips, joined before editing
 ]
 
 
@@ -139,10 +148,11 @@ class Database:
         now = time.time()
         self.execute(
             "INSERT INTO jobs (id, user_id, status, source_name, input_path, output_path, parts,"
-            " language, edit_style, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)",
+            " language, edit_style, broll, created_at, updated_at)"
+            " VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (job["id"], job["user_id"], job["source_name"], job["input_path"],
              job["output_path"], json.dumps(job.get("parts", [])), job.get("language"),
-             job.get("edit_style", "classic"), now, now),
+             job.get("edit_style", "classic"), json.dumps(job.get("broll", {})), now, now),
         )
 
     def update_job(self, job_id: str, **fields: Any) -> None:
@@ -155,17 +165,20 @@ class Database:
     def job(self, job_id: str, user_id: int | None = None):
         if user_id is None:
             return self.one("SELECT * FROM jobs WHERE id = ?", (job_id,))
-        return self.one("SELECT * FROM jobs WHERE id = ? AND user_id = ?", (job_id, user_id))
+        return self.one("SELECT * FROM jobs WHERE id = ? AND user_id = ? AND deleted = 0", (job_id, user_id))
 
     def jobs_for(self, user_id: int, limit: int = 50):
         return self.query(
-            "SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+            "SELECT * FROM jobs WHERE user_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT ?",
             (user_id, limit),
         )
 
     def jobs_with_status(self, *statuses: str):
         marks = ",".join("?" * len(statuses))
         return self.query(f"SELECT * FROM jobs WHERE status IN ({marks}) ORDER BY created_at", statuses)
+
+    def mark_job_deleted(self, job_id: str) -> None:
+        self.execute("UPDATE jobs SET deleted = 1, result = NULL, updated_at = ? WHERE id = ?", (time.time(), job_id))
 
     def count_jobs_since(self, user_id: int, since: float) -> int:
         row = self.one(
@@ -196,7 +209,7 @@ class Database:
     def delete_user(self, user_id: int) -> None:
         """Erase everything we store about a user (posts, jobs, linked accounts, events)."""
         with self._lock, self._conn:
-            for table in ("posts", "jobs", "accounts", "strategies", "events"):
+            for table in ("posts", "jobs", "accounts", "strategies", "audits", "events"):
                 self._conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
             self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
@@ -207,6 +220,18 @@ class Database:
 
     def latest_strategy(self, user_id: int):
         row = self.one("SELECT * FROM strategies WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,))
+        if row:
+            row["data"] = json.loads(row["data"])
+        return row
+
+    # --- profile audits ---
+    def save_audit(self, user_id: int, platform: str, data: dict) -> None:
+        self.execute("INSERT INTO audits (user_id, platform, data, created_at) VALUES (?, ?, ?, ?)",
+                     (user_id, platform, json.dumps(data, ensure_ascii=False), time.time()))
+
+    def latest_audit(self, user_id: int, platform: str):
+        row = self.one("SELECT * FROM audits WHERE user_id = ? AND platform = ? ORDER BY id DESC LIMIT 1",
+                       (user_id, platform))
         if row:
             row["data"] = json.loads(row["data"])
         return row

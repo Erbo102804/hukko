@@ -50,12 +50,15 @@ class Worker(QueueWorker):
     name = "editor"
 
     def __init__(self, db: Database, transcriber: Transcriber,
-                 hook_picker: HookPicker | None = None, director: Director | None = None) -> None:
+                 hook_picker: HookPicker | None = None, director: Director | None = None,
+                 stock=None, reviewer=None) -> None:
         super().__init__()
+        self.reviewer = reviewer  # web.review.ClaudeReviewer or None
         self.db = db
         self.transcriber = transcriber
         self.hook_picker = hook_picker
         self.director = director
+        self.stock = stock        # web.stock.Pexels or None
 
     def pending(self) -> list[str]:
         return [j["id"] for j in self.db.jobs_with_status("queued", "processing")]
@@ -69,6 +72,8 @@ class Worker(QueueWorker):
             parts = [Path(p) for p in json.loads(job.get("parts") or "[]")]
             if parts and not Path(job["input_path"]).exists():
                 join_clips(parts, Path(job["input_path"]), log=lambda m: self.db.update_job(job_id, stage=m))
+            broll = json.loads(job.get("broll") or "{}")
+            use_stock = self.stock is not None and broll.get("on", True)
             result = edit_video(
                 Path(job["input_path"]),
                 Path(job["output_path"]),
@@ -77,10 +82,18 @@ class Worker(QueueWorker):
                 hook_picker=self.hook_picker,
                 log=lambda m: self.db.update_job(job_id, stage=m),
                 director=self.director,
+                stock=self.stock.for_edit() if use_stock else None,
+                broll_hints=broll.get("hints", []) if use_stock else [],
             )
         except Exception as exc:  # report any failure to the user instead of crashing the worker
             log.exception("job %s failed", job_id)
             self.db.update_job(job_id, status="failed", stage=None, error=str(exc)[:500])
             return
-        self.db.update_job(job_id, status="done", stage=None,
-                           result=json.dumps(result.to_json(), ensure_ascii=False))
+        data = result.to_json()
+        if self.reviewer is not None:
+            self.db.update_job(job_id, stage="Проверяю готовый ролик…")
+            try:
+                data["review"] = self.reviewer(Path(job["output_path"]), data)
+            except Exception:  # the check is advice, the reel is already done
+                log.warning("review of job %s failed", job_id, exc_info=True)
+        self.db.update_job(job_id, status="done", stage=None, result=json.dumps(data, ensure_ascii=False))

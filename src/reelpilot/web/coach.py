@@ -47,7 +47,7 @@ description and thumbnail) and the creator's niche. For each video:
   under 3 seconds, same hook device, new words; never copy the original title
 - beats: 3-4 beats of their version with rough timing ("0-3 с: …", "3-15 с: …"), filmable
   in one take at home with a phone, ending with a simple call to action
-- style: the ReelPilot editing style that fits the energy
+- style: the Hukko editing style that fits the energy
 
 Never claim to know what is said inside the video; you only see the data given.
 Editing styles:

@@ -2,101 +2,110 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReelPilot — монтаж Reels без монтажёра</title>
+<title>Hukko — ИИ-монтаж Reels, TikTok и Shorts</title>
 <meta name="description" content="Загрузите снятое видео — получите готовый Reels, TikTok или Shorts: без пауз, с субтитрами и цепляющим хуком.">
+<link rel="icon" href="/static/brand/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/brand/hukko-logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/landing.css">
 </head>
 <body class="landing">
-<div class="wrap">
-  <header class="top">
-    <a class="logo" href="/" aria-label="ReelPilot"><span class="logo-mark" aria-hidden="true">▶</span>Reel<b>Pilot</b></a>
-    <nav aria-label="Навигация"><a href="#styles">Стили</a><a href="#workflow">Как работает</a><a href="#pricing">Тарифы</a></nav>
-    <a class="btn" href="/app">Войти <span aria-hidden="true">↗</span></a>
+<section class="rm-hero" aria-label="Hukko — автомонтаж вертикальных видео">
+  <header class="rm-top">
+    <a class="rm-logo" href="/" aria-label="Hukko — на главную"><img src="/static/brand/hukko-logo-192.png" alt="" width="30" height="30">Hukko</a>
+    <nav class="rm-nav" aria-label="Навигация"><a href="#styles">Стили</a><a href="#workflow">Как работает</a><a href="#pricing">Тарифы</a></nav>
+    <div class="rm-actions">
+      <a class="rm-pill ghost" href="/app">Войти</a>
+      <a class="rm-pill solid" href="/app">Начать бесплатно</a>
+    </div>
   </header>
 
-  <main>
-    <section class="hero" aria-label="Автомонтаж видео">
-      <div class="hero-copy">
-        <p class="eyebrow"><span></span> АВТОМОНТАЖ ВЕРТИКАЛЬНЫХ ВИДЕО</p>
-        <h1>Ты снимаешь.<br><em>Мы монтируем.</em></h1>
-        <p class="hero-note">Загрузи своё видео. ReelPilot уберёт паузы, добавит субтитры и подготовит ролик для Reels, TikTok и Shorts.</p>
-        <a class="btn primary hero-cta" href="/app">Смонтировать ролик <span aria-hidden="true">↗</span></a>
-        <p class="trial">3 ролика в месяц бесплатно · без карты</p>
-      </div>
+  <div class="rm-copy">
+    <p class="rm-badge"><b>Новое</b> ИИ-режиссёр режет дубли и паузы как монтажёр</p>
+    <h1 class="rm-h1"><span>Ты снимаешь.</span><span class="soft">Мы монтируем.</span></h1>
+    <p class="rm-sub">Загрузи видео с телефона — Hukko уберёт паузы и дубли, добавит субтитры, музыку и графику и опубликует ролик в Reels, TikTok и Shorts.</p>
+  </div>
 
-      <figure class="motion-stage" id="motion-stage" aria-label="Демонстрация монтажа с вертикальным кадром и субтитрами">
-        <div class="stage-head"><span><i></i> ПРЕВЬЮ МОНТАЖА</span><button type="button" class="motion-toggle" aria-pressed="false" aria-label="Приостановить анимацию">Ⅱ</button></div>
-        <div class="stage-screen" aria-hidden="true">
-          <div class="frame-ghost"></div>
-          <div class="edit-frame">
-            <span class="frame-format">9:16</span>
-            <div class="demo-caption">СНИМАЙ <b>СМЕЛЕЕ</b></div>
-          </div>
-          <span class="edit-tag">✦ СУБТИТРЫ</span>
-          <span class="cut-tag">✂ ПАУЗЫ УБРАНЫ</span>
-        </div>
-        <div class="timeline" aria-hidden="true">
-          <div class="track-label"><span>00:00</span><span>00:08</span><span>00:16</span></div>
-          <div class="track-clips"><i></i><i></i><i></i><i></i></div>
-          <div class="track-audio"></div>
-          <div class="playhead"></div>
-        </div>
-      </figure>
-    </section>
+  <div class="rm-band" id="rm-band" role="img" aria-label="Примеры роликов, смонтированных Hukko в 10 стилях"></div>
 
-    <div class="destinations" aria-label="Площадки публикации">
-      <span>Instagram Reels</span><span>TikTok</span><span>YouTube Shorts</span>
+  <p class="rm-note styles" aria-hidden="true">10 стилей монтажа
+    <svg viewBox="0 0 90 110"><path pathLength="1" d="M20 4 C 60 20, 70 60, 40 100 M40 100 l-2 -16 M40 100 l14 -8"/></svg></p>
+  <p class="rm-note free" aria-hidden="true">3 ролика бесплатно
+    <svg viewBox="0 0 120 60"><path pathLength="1" d="M4 30 C 40 10, 80 10, 112 34 M112 34 l-16 2 M112 34 l-4 -15"/></svg></p>
+
+  <div class="rm-cta-row">
+    <div class="rm-ring"><a class="rm-cta" href="/app">Смонтировать ролик <i aria-hidden="true">↗</i></a></div>
+    <p class="rm-proof"><span>Без карты</span><span>Готово за пару минут</span><span>Reels · TikTok · Shorts</span></p>
+  </div>
+</section>
+
+<main class="lp">
+  <div class="lp-strip" aria-label="Площадки публикации">
+    <span>Публикуем в</span><b>Instagram Reels</b><i aria-hidden="true">·</i><b>TikTok</b><i aria-hidden="true">·</i><b>YouTube Shorts</b>
+  </div>
+
+  <section id="styles" class="lp-section">
+    <div class="lp-head">
+      <div><p class="lp-eyebrow">01 — Стили</p><h2>10 стилей.<br><span class="soft">Один клик.</span></h2></div>
+      <p class="lp-lede">Каждый пример смонтирован нашим движком из сырого видео: паузы, субтитры, наезды, графика, музыка. Включите звук — слышно склейки. Исходники для примеров созданы ИИ (Google Veo); ваши ролики монтируются из того, что снимете вы.</p>
     </div>
+    <div id="style-showcase"></div>
+  </section>
 
-    <section id="styles" class="styles-showcase">
-      <h2>10 стилей монтажа</h2>
-      <p class="muted section-lead">Каждый пример ниже смонтирован нашим движком из сырого видео. Включите звук, чтобы услышать звуки на склейках.</p>
-      <p class="muted ai-note">Исходные видео для примеров созданы ИИ (Google Veo). Ваши ролики монтируются из того, что снимете вы.</p>
-      <div id="style-showcase"></div>
-    </section>
+  <section id="features" class="lp-section">
+    <div class="lp-head">
+      <div><p class="lp-eyebrow">02 — Что внутри</p><h2>Монтажёр, звукорежиссёр<br><span class="soft">и продюсер в одном окне.</span></h2></div>
+    </div>
+    <div class="bento">
+      <article class="tile wide"><p class="tile-k">ИИ-режиссёр</p><h3>Режет дубли, паузы и «так, ещё раз»</h3>
+        <p>Понимает смысл речи: убирает оговорки, повторы и реплики не для зрителя, ставит хук, акценты и наезды камеры там, где падает смысл.</p>
+        <div class="tile-cut" aria-hidden="true"><i></i><i class="x"></i><i></i><i class="x"></i><i></i><i></i></div></article>
+      <article class="tile"><p class="tile-k">Звук</p><h3>Чистый голос и музыка без авторских прав</h3>
+        <p>Шумодав, компрессор, громкость −14 LUFS. Музыка сама приглушается, когда вы говорите.</p></article>
+      <article class="tile"><p class="tile-k">Публикация</p><h3>Reels, TikTok и Shorts одной кнопкой</h3>
+        <p>Подключите аккаунты один раз — подпись и хэштеги Hukko напишет сам.</p></article>
+      <article class="tile"><p class="tile-k">Идеи</p><h3>10 идей на неделю по вашей статистике</h3>
+        <p>Смотрит, что заходит именно у вас, и что сейчас набирает в вашей нише.</p></article>
+      <article class="tile score"><p class="tile-k">Профиль</p><h3>Оценка профиля из 100</h3>
+        <p>Разбирает имя, описание, аватар и сетку — и пишет готовые варианты.</p><b class="tile-num">74<small>/100</small></b></article>
+    </div>
+  </section>
 
-    <section id="workflow">
-      <h2>От исходника до поста</h2>
-      <div class="steps">
-        <article class="card"><span class="step-symbol" aria-hidden="true">↥</span><h3>Загрузи видео</h3><p class="muted">Выбери файл с телефона или камеры.</p></article>
-        <article class="card"><span class="step-symbol" aria-hidden="true">✂</span><h3>Проверь монтаж</h3><p class="muted">Посмотри, как склеились фразы и легли субтитры в кадре 9:16.</p></article>
-        <article class="card"><span class="step-symbol" aria-hidden="true">↗</span><h3>Выбери площадку</h3><p class="muted">Скачай ролик или отправь его в подключённую соцсеть.</p></article>
-      </div>
-    </section>
+  <section id="workflow" class="lp-section">
+    <div class="lp-head"><div><p class="lp-eyebrow">03 — Как работает</p><h2>От исходника до поста<br><span class="soft">за пару минут.</span></h2></div></div>
+    <ol class="flow">
+      <li><span>01</span><h3>Загрузите видео</h3><p>С телефона или камеры, можно несколько дублей — склеим в порядке съёмки.</p></li>
+      <li><span>02</span><h3>Hukko монтирует</h3><p>Паузы, дубли, субтитры, графика, музыка, цвет — и проверка готового ролика.</p></li>
+      <li><span>03</span><h3>Публикуйте</h3><p>Скачайте или отправьте в подключённые соцсети с готовой подписью.</p></li>
+    </ol>
+  </section>
 
-    <section id="pricing">
-      <h2>Тарифы</h2>
-      <div class="plans" id="plans"></div>
-    </section>
-  </main>
-  <footer>© ReelPilot · <a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/data-deletion">Удаление данных</a></footer>
-</div>
+  <section id="pricing" class="lp-section">
+    <div class="lp-head"><div><p class="lp-eyebrow">04 — Тарифы</p><h2>Начните бесплатно.<br><span class="soft">Платите, когда понравится.</span></h2></div></div>
+    <div id="plans"></div>
+  </section>
+</main>
+
+<section class="lp-final" aria-label="Начать">
+  <h2>Первый ролик —<br><span class="soft">через пару минут.</span></h2>
+  <a class="rm-cta" href="/app">Смонтировать ролик <i aria-hidden="true">↗</i></a>
+</section>
+
+<footer class="lp-foot">
+  <a class="rm-logo" href="/"><img src="/static/brand/hukko-logo-192.png" alt="" width="26" height="26">Hukko</a>
+  <nav aria-label="Документы"><a href="/privacy">Конфиденциальность</a><a href="/terms">Условия</a><a href="/refund">Возврат</a><a href="/data-deletion">Удаление данных</a><a href="mailto:support@hukko.app">support@hukko.app</a></nav>
+  <small>© 2026 Hukko · ИП Жаркынбаев</small>
+</footer>
 <script src="/static/styles.js"></script>
+<script src="/static/pricing.js"></script>
+<script src="/static/landing.js"></script>
 <script>
 mountStyleCarousel(document.getElementById("style-showcase"), { autoAdvance: true });
-const stage = document.getElementById("motion-stage");
-const motion = stage.querySelector(".motion-toggle");
-motion.addEventListener("click", () => {
-  const paused = stage.classList.toggle("paused");
-  motion.ariaPressed = String(paused);
-  motion.ariaLabel = paused ? "Продолжить анимацию" : "Приостановить анимацию";
-  motion.textContent = paused ? "▶" : "Ⅱ";
-});
-const perks = {
-  free: ["Монтаж без пауз", "Субтитры", "Формат 9:16"],
-  creator: ["Всё из «Старт»", "ИИ-хук и подпись", "Хэштеги"],
-  pro: ["Всё из «Креатор»", "Увеличенный лимит монтажа"],
-};
-fetch("/api/plans").then(r => r.json()).then(plans => {
-  document.getElementById("plans").innerHTML = plans.map(p => `
-    <div class="card plan ${p.id === "creator" ? "best" : ""}">
-      <h3>${p.name}</h3>
-      <div class="price">$${p.price_usd}<small> / мес</small></div>
-      <p class="muted">${p.videos_per_month} видео в месяц</p>
-      <ul>${(perks[p.id] || []).map(x => `<li>${x}</li>`).join("")}</ul>
-      <a class="btn ${p.id === "creator" ? "primary" : ""}" href="/app">${p.price_usd ? "Выбрать" : "Начать"}</a>
-    </div>`).join("");
-}).catch(() => { document.getElementById("plans").textContent = "Не удалось загрузить тарифы. Обнови страницу, чтобы повторить."; });
+window.rpPricing(document.getElementById("plans"), { href: () => "/app" })
+  .catch(() => { document.getElementById("plans").textContent = "Не удалось загрузить тарифы. Обнови страницу, чтобы повторить."; });
 </script>
 </body>
 </html>

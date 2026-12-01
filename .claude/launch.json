@@ -4,8 +4,20 @@
     {
       "name": "reelpilot-web",
       "runtimeExecutable": "/bin/sh",
-      "runtimeArgs": ["-c", "cd src && REELPILOT_DATA=\"$HOME/.reelpilot-dev\" reelpilot/.venv/bin/python -m reelpilot.web"],
+      "runtimeArgs": [
+        "-c",
+        "cd src && REELPILOT_DATA=\"$HOME/.reelpilot-dev\" reelpilot/.venv/bin/python -m reelpilot.web"
+      ],
       "port": 8000
+    },
+    {
+      "name": "hukko-preview",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd src && PORT=8010 REELPILOT_DATA=\"$HOME/.hukko-preview\" PADDLE_PRICE_CREATOR=pri_01m891jxjrav949hhqbnk596cc PADDLE_PRICE_PRO=pri_01m891kczaps95ztycht4ctqjs PADDLE_PRICE_CREATOR_YEAR=pri_01m894yqpvkma0fde0r549rywv PADDLE_PRICE_PRO_YEAR=pri_01m894z1yfzvzty5gdtznppe7w reelpilot/.venv/bin/python -m reelpilot.web"
+      ],
+      "port": 8010
     }
   ]
 }

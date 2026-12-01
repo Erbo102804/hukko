@@ -25,10 +25,10 @@ class Settings:
     secret_key: str
     max_upload_mb: int = 500
     secure_cookies: bool = False
-    # Lemon Squeezy: webhook signing secret + checkout link and variant id per paid plan
+    # Paddle Billing: webhook secret, client-side token (test_… = sandbox) and price id per paid plan
     webhook_secret: str | None = None
-    checkout_urls: dict[str, str] = field(default_factory=dict)
-    variant_plans: dict[str, str] = field(default_factory=dict)
+    paddle_client_token: str | None = None
+    plan_prices: dict[str, str] = field(default_factory=dict)
     # Google OAuth client (YouTube Data API v3); redirect = public_url + /oauth/youtube/callback
     public_url: str = "http://localhost:8000"
     google_client_id: str | None = None
@@ -37,8 +37,13 @@ class Settings:
     instagram_app_id: str | None = None
     instagram_app_secret: str | None = None
     instagram_api_version: str = ""
+    # Unified Login (new Meta apps): the Facebook Login for Business configuration id;
+    # then INSTAGRAM_APP_ID/SECRET are the Meta app's id and secret
+    instagram_config_id: str | None = None
     youtube_api_key: str | None = None   # YouTube Data API key for trend analytics (no OAuth needed)
-    operator_name: str = "ReelPilot"     # who runs the service, shown on legal pages
+    pixabay_api_key: str | None = None   # free stock footage for cutaways and storyboards
+    pexels_api_key: str | None = None    # alternative stock provider
+    operator_name: str = "Hukko"     # who runs the service, shown on legal pages
     support_email: str = ""
 
     def redirect_uri(self, platform: str) -> str:
@@ -47,12 +52,8 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         data_dir = Path(os.environ.get("REELPILOT_DATA", Path.home() / ".reelpilot")).resolve()
-        checkout, variants = {}, {}
-        for plan in ("creator", "pro"):
-            if url := os.environ.get(f"LEMON_CHECKOUT_{plan.upper()}"):
-                checkout[plan] = url
-            if vid := os.environ.get(f"LEMON_VARIANT_{plan.upper()}"):
-                variants[vid] = plan
+        prices = {key: pid for key in ("creator", "pro", "creator_year", "pro_year")
+                  if (pid := os.environ.get(f"PADDLE_PRICE_{key.upper()}"))}
         return cls(
             data_dir=data_dir,
             secret_key=_secret_key(data_dir),
@@ -60,17 +61,20 @@ class Settings:
             # cookies are HTTPS-only whenever the site is served over HTTPS
             secure_cookies=os.environ.get(
                 "SECURE_COOKIES", "1" if os.environ.get("PUBLIC_URL", "").startswith("https://") else "0") == "1",
-            webhook_secret=os.environ.get("LEMON_WEBHOOK_SECRET"),
-            checkout_urls=checkout,
-            variant_plans=variants,
+            webhook_secret=os.environ.get("PADDLE_WEBHOOK_SECRET"),
+            paddle_client_token=os.environ.get("PADDLE_CLIENT_TOKEN"),
+            plan_prices=prices,
             public_url=os.environ.get("PUBLIC_URL", "http://localhost:8000"),
             google_client_id=os.environ.get("GOOGLE_CLIENT_ID"),
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET"),
             instagram_app_id=os.environ.get("INSTAGRAM_APP_ID"),
             instagram_app_secret=os.environ.get("INSTAGRAM_APP_SECRET"),
             instagram_api_version=os.environ.get("INSTAGRAM_API_VERSION", ""),
+            instagram_config_id=os.environ.get("INSTAGRAM_CONFIG_ID"),
             youtube_api_key=os.environ.get("YOUTUBE_API_KEY"),
-            operator_name=os.environ.get("OPERATOR_NAME", "ReelPilot"),
+            pixabay_api_key=os.environ.get("PIXABAY_API_KEY"),
+            pexels_api_key=os.environ.get("PEXELS_API_KEY"),
+            operator_name=os.environ.get("OPERATOR_NAME", "Hukko"),
             support_email=os.environ.get("SUPPORT_EMAIL", ""),
         )
 

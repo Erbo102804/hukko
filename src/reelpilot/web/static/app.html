@@ -2,22 +2,29 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReelPilot — кабинет</title>
+<title>Hukko — кабинет</title>
+<link rel="icon" href="/static/brand/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/brand/hukko-logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/cabinet.css">
 </head>
 <body class="workspace">
 <div class="wrap">
   <header class="top">
-    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">▶</span>Reel<b>Pilot</b></a>
+    <a class="logo" href="/" aria-label="Hukko — на главную"><span class="logo-mark" aria-hidden="true"></span>Hukko</a>
     <div class="row" id="account" hidden>
       <span class="usage" id="usage"></span>
-      <a class="btn primary" id="upgrade" hidden>Повысить тариф</a>
+      <button class="btn primary" id="upgrade" type="button" hidden>Повысить тариф</button>
       <button class="btn" id="logout">Выйти</button>
     </div>
   </header>
 
   <div class="auth card" id="auth" hidden>
     <h1>Твоя монтажная</h1>
+    <p class="auth-sub">Загрузи видео с телефона — Hukko смонтирует его как профи и опубликует в Reels, TikTok и Shorts. 3 ролика в месяц бесплатно.</p>
     <div class="tabs">
       <button class="btn on" data-mode="signup">Регистрация</button>
       <button class="btn" data-mode="login">Вход</button>
@@ -33,6 +40,14 @@
   </div>
 
   <main id="main" hidden>
+    <nav class="views" role="tablist" aria-label="Разделы кабинета">
+      <button type="button" role="tab" data-view="edit" aria-selected="true">Монтаж</button>
+      <button type="button" role="tab" data-view="videos" aria-selected="false">Мои ролики <span class="count" id="videos-count"></span></button>
+      <button type="button" role="tab" data-view="ideas" aria-selected="false">Идеи</button>
+      <button type="button" role="tab" data-view="profile" aria-selected="false">Профиль</button>
+      <button type="button" role="tab" data-view="socials" aria-selected="false">Соцсети</button>
+    </nav>
+    <div class="view" data-view="edit" role="tabpanel">
     <div class="workspace-intro"><h1>Твоя монтажная</h1><p class="muted">Загрузи исходник и посмотри готовый ролик.</p></div>
     <section class="card onboarding" id="onboarding" hidden>
       <div class="onb-head">
@@ -48,6 +63,48 @@
       <div class="onb-bar"><i id="onb-bar"></i></div>
       <ol class="onb-steps" id="onb-steps"></ol>
     </section>
+    <div class="card upload-card" id="upload-card">
+      <fieldset class="style-picker">
+        <legend>Стиль монтажа <span class="muted legend-hint">листайте и выбирайте · исходники примеров созданы ИИ</span></legend>
+        <div id="style-carousel" class="reel-carousel"></div>
+      </fieldset>
+      <div class="shoot-tip" id="shoot-tip" hidden></div>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
+        <span class="upload-glyph" aria-hidden="true">↥</span>
+        <strong>Перетащите видео сюда — можно несколько файлов</strong>
+        <span class="muted">или нажмите, чтобы выбрать файл (MP4, MOV, MKV, WebM)</span>
+        <input type="file" id="file" accept="video/*" multiple hidden>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <label for="lang" style="margin:0">Язык речи</label>
+        <select id="lang" style="width:auto">
+          <option value="">Определить автоматически</option>
+          <option value="ru">Русский</option><option value="en">English</option>
+          <option value="ky">Кыргызча</option><option value="kk">Қазақша</option>
+          <option value="uz">O‘zbek</option><option value="uk">Українська</option>
+        </select>
+        <label class="check" id="broll-row" hidden><input type="checkbox" id="broll" checked>
+          Перебивки из стоков <span class="muted" id="broll-site"></span></label>
+      </div>
+      <div class="parts" id="parts" hidden>
+        <p><b>Склеим в один ролик в таком порядке</b> <span class="muted">— стрелками поменяйте порядок</span></p>
+        <ol id="parts-list"></ol>
+        <div class="row">
+          <button class="btn primary" type="button" id="parts-go">Склеить и смонтировать</button>
+          <button class="btn" type="button" id="parts-add">+ Добавить файлы</button>
+          <button class="linklike muted" type="button" id="parts-cancel">Отмена</button>
+        </div>
+      </div>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <div class="err" id="upErr" role="status"></div>
+    </div>
+    </div>
+    <div class="view" data-view="videos" role="tabpanel" hidden>
+      <h2 class="library-title" id="library">Мои ролики</h2>
+      <p class="muted" id="jobs-empty" hidden>Здесь появятся смонтированные ролики. Загрузите видео во вкладке «Монтаж».</p>
+      <div class="jobs" id="jobs"></div>
+    </div>
+    <div class="view" data-view="ideas" role="tabpanel" hidden>
     <section class="trend-panel card" id="ideas">
       <div class="ideas-head">
         <h2>Что снимать сегодня</h2>
@@ -58,9 +115,14 @@
         </div>
       </div>
       <div id="mine-pane" role="tabpanel">
-        <p class="muted">ИИ изучит ваши ролики — смонтированные здесь и на вашем YouTube-канале — поймёт, о чём и как вы снимаете, что у вас заходит лучше всего, и предложит 10 идей на неделю.</p>
+        <p class="muted">ИИ изучит ваш контент — YouTube, Instagram и ролики, смонтированные здесь, — поймёт, что у вас заходит лучше всего, и предложит 10 идей на неделю.</p>
+        <div id="mine-sources" class="sources" aria-label="Что будет проанализировано"></div>
         <div class="row trend-tools">
-          <label>Ваш YouTube-канал<input id="mine-channel" maxlength="120" placeholder="@имя или ссылка (необязательно)"></label>
+          <label id="mine-find" class="find" hidden>Найти свой YouTube-канал
+            <input id="mine-channel" maxlength="60" placeholder="начните вводить название" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="mine-suggest" aria-autocomplete="list">
+            <ul id="mine-suggest" class="suggest" role="listbox" hidden></ul>
+          </label>
           <label>Ниша<select id="mine-niche"><option value="">Определить по роликам</option></select></label>
           <button class="btn primary" type="button" id="mine-run">Проанализировать мой контент</button>
         </div>
@@ -100,49 +162,45 @@
         </div>
       </div>
     </section>
-    <div class="card upload-card" id="upload-card">
-      <fieldset class="style-picker">
-        <legend>Стиль монтажа <span class="muted legend-hint">листайте и выбирайте · исходники примеров созданы ИИ</span></legend>
-        <div id="style-carousel" class="reel-carousel"></div>
-      </fieldset>
-      <div class="shoot-tip" id="shoot-tip" hidden></div>
-      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать видео">
-        <span class="upload-glyph" aria-hidden="true">↥</span>
-        <strong>Перетащите видео сюда — можно несколько файлов</strong>
-        <span class="muted">или нажмите, чтобы выбрать файл (MP4, MOV, MKV, WebM)</span>
-        <input type="file" id="file" accept="video/*" multiple hidden>
-      </div>
-      <div class="row" style="margin-top:14px">
-        <label for="lang" style="margin:0">Язык речи</label>
-        <select id="lang" style="width:auto">
-          <option value="">Определить автоматически</option>
-          <option value="ru">Русский</option><option value="en">English</option>
-          <option value="ky">Кыргызча</option><option value="kk">Қазақша</option>
-          <option value="uz">O‘zbek</option><option value="uk">Українська</option>
-        </select>
-      </div>
-      <div class="parts" id="parts" hidden>
-        <p><b>Склеим в один ролик в таком порядке</b> <span class="muted">— стрелками поменяйте порядок</span></p>
-        <ol id="parts-list"></ol>
-        <div class="row">
-          <button class="btn primary" type="button" id="parts-go">Склеить и смонтировать</button>
-          <button class="btn" type="button" id="parts-add">+ Добавить файлы</button>
-          <button class="linklike muted" type="button" id="parts-cancel">Отмена</button>
-        </div>
-      </div>
-      <div class="bar" id="bar" hidden><i></i></div>
-      <div class="err" id="upErr" role="status"></div>
     </div>
-    <h2 class="library-title" id="library">Мои ролики</h2>
-    <div class="jobs" id="jobs"></div>
-    <footer class="cabinet-foot"><a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/data-deletion">Удаление данных</a> · <button class="linklike" id="delete-me" type="button">Удалить аккаунт</button></footer>
+    <div class="view" data-view="profile" role="tabpanel" hidden>
+      <section class="card" id="profile">
+        <h2>Оформление профиля</h2>
+        <p class="muted">ИИ посмотрит на ваш профиль глазами нового зрителя: имя, описание, аватар, сетку постов или превью видео, шапку. Поставит оценку из 100 и напишет готовые варианты, которые можно сразу вставить.</p>
+        <div class="row" id="audit-pick" role="group" aria-label="Что разобрать"></div>
+        <label id="audit-find" class="find" hidden>Найти свой YouTube-канал
+          <input id="audit-channel" maxlength="60" placeholder="начните вводить название" autocomplete="off"
+                 role="combobox" aria-expanded="false" aria-controls="audit-suggest" aria-autocomplete="list">
+          <ul id="audit-suggest" class="suggest" role="listbox" hidden></ul>
+        </label>
+        <p id="audit-status" role="status"></p>
+        <div id="audit-result"></div>
+      </section>
+    </div>
+    <div class="view" data-view="socials" role="tabpanel" hidden>
+      <section class="card">
+        <h2>Соцсети</h2>
+        <p class="muted">Подключите аккаунты один раз — и публикуйте готовые ролики одной кнопкой. ИИ тоже учтёт их статистику в «Идеях».</p>
+        <div class="socials" id="socials"></div>
+      </section>
+    </div>
+    <footer class="cabinet-foot"><a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/refund">Возврат</a> · <a href="/data-deletion">Удаление данных</a> · <button class="linklike" id="delete-me" type="button">Удалить аккаунт</button></footer>
   </main>
 </div>
+<dialog id="pricing-dialog" aria-labelledby="pricing-title">
+  <div class="dialog-head"><h2 id="pricing-title">Выберите тариф</h2>
+    <button class="btn ghost" type="button" id="pricing-close" aria-label="Закрыть">✕</button></div>
+  <div id="pricing-box"></div>
+  <p class="muted small">Оплата через Paddle. Отменить можно в любой момент, вернуть деньги — в течение 14 дней (<a href="/refund">условия</a>).</p>
+</dialog>
+<script src="/static/pricing.js"></script>
 <script src="/static/styles.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/trends.js"></script>
 <script src="/static/viral.js"></script>
 <script src="/static/strategy.js"></script>
+<script src="/static/profile.js"></script>
 <script src="/static/onboarding.js"></script>
+<script src="/static/views.js"></script>
 </body>
 </html>

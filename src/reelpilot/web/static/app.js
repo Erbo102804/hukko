@@ -19,11 +19,22 @@ function showMe(me) {
   $("main").hidden = false;
   $("account").hidden = false;
   document.dispatchEvent(new Event("rp:ready"));
+  api("/api/storyboard").then((f) => {
+    $("broll-row").hidden = !f.stock;
+    if (f.stock) $("broll-site").textContent = `· видео ${f.stock}`;
+  }).catch(() => {});
   $("usage").innerHTML = `${esc(me.email)} · тариф <b>${esc(me.plan_name)}</b> · осталось <b>${me.left}</b> из ${me.limit}`;
   const next = me.can_upgrade.find((p) => p !== me.plan && (me.plan === "free" || p === "pro"));
   $("upgrade").hidden = !next;
-  if (next) $("upgrade").href = `/billing/checkout/${next}`;
+  $("upgrade").onclick = () => {
+    window.rpPricing($("pricing-box"), { current: me.plan, buyable: me.periods,
+      href: (plan, period) => `/billing/checkout/${plan}?period=${period}` });
+    $("pricing-dialog").showModal();
+  };
 }
+
+$("pricing-close").addEventListener("click", () => $("pricing-dialog").close());
+$("pricing-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 function showAuth() {
   $("auth").hidden = false;
@@ -90,7 +101,23 @@ drop.addEventListener("keydown", (event) => {
     $("file").click();
   }
 });
-$("file").addEventListener("change", () => { pick([...$("file").files]); $("file").value = ""; });
+$("file").addEventListener("change", () => {
+  const files = [...$("file").files];
+  report("pick", files);
+  if (!files.length) $("upErr").textContent = "Телефон не передал файлы. Если вы в Instagram — откройте сайт в Safari (⋯ → «Открыть в браузере»).";
+  pick(files);
+  $("file").value = "";
+});
+
+// What the phone actually handed over (count, types, sizes, browser) — no file contents, no names.
+function report(kind, files = [], extra = {}) {
+  try {
+    navigator.sendBeacon?.("/api/client-report", new Blob([JSON.stringify({ kind, ...extra,
+      files: files.slice(0, 20).map((f) => ({ type: f.type, size: f.size, ext: (f.name.match(/\.\w+$/) || [""])[0] })),
+      ua: navigator.userAgent.slice(0, 300) })], { type: "application/json" }));
+  } catch {}
+}
+window.addEventListener("error", (e) => report("js-error", [], { message: String(e.message).slice(0, 300) }));
 ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", (e) => pick([...e.dataTransfer.files]));
@@ -100,9 +127,17 @@ const MAX_PARTS = 10;
 let parts = [];
 
 function pick(files) {
-  files = files.filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm|avi)$/i.test(f.name));
+  const videos = files.filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm|avi|3gp|hevc)$/i.test(f.name));
+  if (files.length && videos.length < files.length) {
+    $("upErr").textContent = videos.length
+      ? `Фото пропущены — беру только видео (${videos.length} из ${files.length}).`
+      : "Это не видео. Выберите видеофайлы (MP4, MOV).";
+  }
+  files = videos;
   if (!files.length) return;
   if (!parts.length && files.length === 1) { upload(files); return; }
+  // in the order they were shot: IMG_1319 before IMG_1320 (then by file date); arrows can change it
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.lastModified - b.lastModified);
   parts = [...parts, ...files].slice(0, MAX_PARTS);
   renderParts();
 }
@@ -137,33 +172,95 @@ $("parts-add").addEventListener("click", () => $("file").click());
 $("parts-cancel").addEventListener("click", () => { parts = []; renderParts(); });
 $("parts-go").addEventListener("click", () => { upload(parts); parts = []; renderParts(); });
 
-function upload(files) {
+// Files go up in 16 MB pieces: proxies (Cloudflare) refuse bodies over 100 MB, and a dropped
+// connection only costs the current piece.
+function uploadName(f) {
+  if (/\.\w{2,4}$/.test(f.name)) return f.name;
+  return `${f.name || "video"}${/quicktime/.test(f.type) ? ".mov" : ".mp4"}`;   // iOS sometimes drops the extension
+}
+
+async function sendFile(f, onBytes) {
+  const s = await api("/api/uploads", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: uploadName(f), size: f.size }) });
+  let offset = 0, failures = 0;
+  while (offset < f.size) {
+    const end = Math.min(f.size, offset + s.piece);
+    let res;
+    try {
+      res = await fetch(`/api/uploads/${s.id}?offset=${offset}`, { method: "PUT", credentials: "same-origin",
+        headers: { "Content-Type": "application/octet-stream" }, body: f.slice(offset, end) });
+    } catch {
+      if (++failures > 4) throw new Error("Связь прервалась — проверьте интернет и попробуйте ещё раз");
+      await new Promise((r) => setTimeout(r, 1500 * failures));
+      continue;
+    }
+    if (res.status === 409) {        // the server has a different amount: continue from there
+      const d = await res.json().catch(() => ({}));
+      offset = JSON.parse(d.detail || "{}").offset ?? offset;
+      continue;
+    }
+    if (res.status >= 499) {         // dropped on the way (proxy, flaky network): send the piece again
+      if (++failures > 6) throw new Error(`Связь со стороны сервера обрывается (код ${res.status}) — попробуйте ещё раз`);
+      await new Promise((r) => setTimeout(r, 1000 * failures));
+      continue;
+    }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.detail || `Не удалось загрузить (код ${res.status})`);
+    }
+    offset = end; failures = 0;
+    onBytes(offset);
+  }
+  return s.id;
+}
+
+async function upload(files) {
   $("upErr").textContent = "";
-  const form = new FormData();
-  if (files.length === 1) form.append("file", files[0]);
-  else files.forEach((f) => form.append("files", f));
-  form.append("edit_style", document.querySelector('[name="edit_style"]:checked')?.value || "classic");
-  form.append("language", $("lang").value);
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", "/api/videos");
+  const total = files.reduce((a, f) => a + f.size, 0) || 1;
+  let before = 0;
+  const show = (done, label) => {
+    $("bar").firstElementChild.style.width = `${(done / total) * 100}%`;
+    $("upErr").textContent = label;
+  };
   $("bar").hidden = false;
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) $("bar").firstElementChild.style.width = `${(e.loaded / e.total) * 100}%`; };
-  xhr.onload = () => {
+  try {
+    const ids = [];
+    for (const [i, f] of files.entries()) {
+      const label = files.length > 1 ? `Загружаю ${i + 1} из ${files.length}…` : "Загружаю видео…";
+      ids.push(await sendFile(f, (sent) => show(before + sent, label)));
+      before += f.size;
+    }
+    show(total, "Отправляю на монтаж…");
+    const form = new FormData();
+    form.append("uploads", JSON.stringify(ids));
+    form.append("edit_style", document.querySelector('[name="edit_style"]:checked')?.value || "classic");
+    form.append("language", $("lang").value);
+    form.append("broll", $("broll").checked ? "true" : "false");
+    form.append("broll_hints", window.rpBrollHints || "");
+    await api("/api/videos", { method: "POST", body: form });
+    $("upErr").textContent = "";
+    refreshMe();
+    loadJobs();
+    window.rpView?.("videos");      // watch it being edited in «Мои ролики»
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    $("upErr").textContent = e.message || "Не удалось загрузить";
+  } finally {
     $("bar").hidden = true;
     $("bar").firstElementChild.style.width = "0";
     $("file").value = "";
-    if (xhr.status >= 400) {
-      let msg = "Не удалось загрузить";
-      try { msg = JSON.parse(xhr.responseText).detail || msg; } catch {}
-      $("upErr").textContent = msg;
-      return;
-    }
-    refreshMe();
-    loadJobs();
-  };
-  xhr.onerror = () => { $("bar").hidden = true; $("upErr").textContent = "Сеть недоступна"; };
-  xhr.send(form);
+  }
 }
+
+// Instagram / Facebook in-app browsers often hang when picking several videos on iPhone.
+(() => {
+  if (!/Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly/i.test(navigator.userAgent)) return;
+  const note = document.createElement("p");
+  note.className = "note inapp";
+  note.innerHTML = "Вы открыли Hukko внутри приложения (Instagram, TikTok). Видео отсюда может не загрузиться — " +
+    "нажмите <b>⋯</b> вверху справа → <b>«Открыть в браузере»</b> (Safari или Chrome).";
+  $("drop").before(note);
+})();
 
 // --- publishing ---
 const PLATFORMS = {
@@ -227,6 +324,7 @@ function publishBlock(j, r) {
 
 async function loadAccounts() {
   try { accounts = await api("/api/accounts"); } catch {}
+  document.dispatchEvent(new Event("rp:accounts"));
 }
 
 function flashFromUrl() {
@@ -237,10 +335,24 @@ function flashFromUrl() {
       error: `Не удалось подключить ${p.site}. Проверьте настройки аккаунта и попробуйте ещё раз.` }[q];
     if (msg) $("upErr").textContent = msg;
   }
-  if (location.search) history.replaceState(null, "", "/app");
+  if (params.get("paid")) {   // Paddle redirects here; the plan switches when its webhook lands
+    $("upErr").textContent = "Оплата прошла ✓ Тариф обновится в течение минуты.";
+    setTimeout(refreshMe, 8000);
+  }
+  if (location.search) history.replaceState(null, "", "/app" + location.hash);
 }
 
 // --- jobs ---
+// The final check a senior editor would do: score, what works, what to fix (with timestamps).
+function reviewBlock(rv) {
+  if (!rv) return "";
+  const cls = rv.score >= 8 ? "good" : rv.score >= 6 ? "ok" : "bad";
+  const good = rv.good.map((g) => `<li>✓ ${esc(g)}</li>`).join("");
+  const issues = rv.issues.map((i) => `<li><b>${fmt(i.at)}</b> — ${esc(i.problem)}<br><span class="muted">→ ${esc(i.fix)}</span></li>`).join("");
+  return `<details class="review ${cls}"><summary>Проверка монтажа: <b>${rv.score}/10</b> · ${esc(rv.verdict)}</summary>
+    ${good ? `<ul class="review-good">${good}</ul>` : ""}${issues ? `<ul class="review-issues">${issues}</ul>` : ""}</details>`;
+}
+
 function fmt(sec) { return `${Number(sec).toFixed(1)} с`; }
 
 function jobCard(j) {
@@ -255,17 +367,32 @@ function jobCard(j) {
     body += `<p class="muted">${fmt(r.source_seconds)} → ${fmt(r.output_seconds)} · вырезано пауз: ${r.cuts}</p>`;
     if (caption) body += `<div class="caption">${esc(caption)}</div><button class="btn" data-copy="${esc(caption)}">Скопировать подпись</button> `;
     body += `<a class="btn" href="/api/videos/${j.id}/file?download=1" data-downloaded>Скачать</a>`;
+    body += ` <button class="btn ghost" type="button" data-reedit="${j.id}" title="Смонтировать этот же ролик заново — бесплатно">↻ Перемонтировать</button>`;
+    body += reviewBlock(r.review);
     body += publishBlock(j, r);
     (r.warnings || []).forEach((w) => { body += `<p class="muted">⚠️ ${esc(w)}</p>`; });
   } else if (j.status === "failed") {
     body = `<p class="err">${esc(j.error || "Неизвестная ошибка")}</p>`;
   }
+  const del = ["done", "failed"].includes(j.status)
+    ? `<button class="btn ghost danger" type="button" data-delete="${j.id}" aria-label="Удалить ролик ${esc(j.source_name)}">Удалить</button>` : "";
   return `<div class="card job"><div>${media}</div><div>
-    <h3>${esc(j.source_name)}</h3>
+    <div class="job-head"><h3>${esc(j.source_name)}</h3>${del}</div>
     <span class="badge">${esc(j.style_name || "Классика")}</span>
     <span class="badge ${j.status}">${STATUS[j.status] || j.status}</span>
     ${body}</div></div>`;
 }
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-reedit]");
+  if (!b) return;
+  if (!confirm("Смонтировать этот ролик заново с последними улучшениями? Это бесплатно, текущая версия заменится.")) return;
+  b.disabled = true;
+  try {
+    await api(`/api/videos/${b.dataset.reedit}/reedit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    loadJobs();
+  } catch (err) { b.disabled = false; alert(err.message); }
+});
 
 async function loadJobs() {
   clearTimeout(pollTimer);
@@ -273,7 +400,10 @@ async function loadJobs() {
   try { jobs = await api("/api/videos"); } catch (e) { if (e.status === 401) showAuth(); return; }
   // keep playing videos untouched: only re-render cards whose state changed
   const box = $("jobs");
-  const html = jobs.length ? jobs.map(jobCard).join("") : `<p class="muted" style="text-align:center">Здесь появятся ваши ролики</p>`;
+  const html = jobs.length ? jobs.map(jobCard).join("") : "";
+  $("jobs-empty").hidden = jobs.length > 0;
+  const working = jobs.filter((j) => j.status === "queued" || j.status === "processing").length;
+  $("videos-count").textContent = jobs.length ? (working ? `· ${working} в работе` : `· ${jobs.length}`) : "";
   if (box.dataset.state !== JSON.stringify(jobs)) {
     box.innerHTML = html;
     box.dataset.state = JSON.stringify(jobs);
@@ -338,6 +468,19 @@ $("jobs").addEventListener("toggle", async (event) => {
 }, true);
 
 $("jobs").addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-delete]");
+  if (del) {
+    if (!confirm("Удалить ролик? Видео и исходник сотрутся с сервера, восстановить нельзя. Уже опубликованные посты в соцсетях останутся.")) return;
+    del.disabled = true;
+    try {
+      await api(`/api/videos/${del.dataset.delete}`, { method: "DELETE" });
+      del.closest(".job")?.remove();
+    } catch (err) {
+      del.disabled = false;
+      $("upErr").textContent = err.message;
+    }
+    return;
+  }
   const copy = e.target.closest("[data-copy]");
   if (copy) {
     await navigator.clipboard.writeText(copy.dataset.copy);
@@ -375,7 +518,7 @@ $("jobs").addEventListener("click", async (e) => {
   const off = e.target.closest("[data-disconnect]");
   if (off) {
     e.preventDefault();
-    if (!confirm(`Отключить ${PLATFORMS[off.dataset.disconnect].site} от ReelPilot?`)) return;
+    if (!confirm(`Отключить ${PLATFORMS[off.dataset.disconnect].site} от Hukko?`)) return;
     await api(`/api/accounts/${off.dataset.disconnect}`, { method: "DELETE" });
     await loadAccounts();
     $("jobs").dataset.state = "";

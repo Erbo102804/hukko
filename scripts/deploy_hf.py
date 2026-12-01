@@ -1,4 +1,4 @@
-"""Publish ReelPilot to a Hugging Face Space (Docker SDK).
+"""Publish Hukko to a Hugging Face Space (Docker SDK).
 
 Log in once in a terminal (paste your own write token there, never in chat):
     src/reelpilot/.venv/bin/hf auth login
@@ -54,7 +54,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         bundle(Path(tmp))
         api.upload_folder(repo_id=args.repo_id, repo_type="space", folder_path=tmp,
-                          commit_message="Deploy ReelPilot", delete_patterns=["reelpilot/**"])  # keep .gitattributes
+                          commit_message="Deploy Hukko", delete_patterns=["reelpilot/**"])  # keep .gitattributes
     print("Space:", f"https://huggingface.co/spaces/{args.repo_id}")
     print("Site: ", url)
     return 0

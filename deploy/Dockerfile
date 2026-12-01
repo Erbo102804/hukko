@@ -1,4 +1,4 @@
-# ReelPilot web cabinet + editing engine
+# Hukko web cabinet + editing engine
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \

@@ -18,6 +18,8 @@ UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 SCOPES = (
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",   # retention for "Мои идеи"
+    "https://www.googleapis.com/auth/youtube",                # "Профиль": apply description and keywords
 )
 PRIVACY = {"public", "unlisted", "private"}
 SERVICE = "YouTube"
@@ -92,6 +94,33 @@ class YouTube:
             self.http.post(REVOKE_URL, data={"token": tokens.refresh_token or tokens.access_token})
         except httpx.HTTPError:
             pass  # disconnecting locally matters more than the revoke call
+
+    def insights(self, tokens: Tokens) -> dict:
+        from .channel_analytics import fetch_insights
+        return fetch_insights(self.http, tokens.access_token)
+
+    # --- channel profile ("Профиль" → «Применить») ---
+    def update_channel(self, tokens: Tokens, channel_id: str, description: str | None = None,
+                       keywords: list[str] | None = None) -> None:
+        """Replace the channel description and/or keywords, keeping every other branding setting."""
+        auth = self._auth(tokens.access_token)
+        resp = self.http.get(CHANNELS_URL, params={"part": "brandingSettings", "id": channel_id}, headers=auth)
+        items = parse_json(resp, SERVICE).get("items") or []
+        if not items:
+            raise PlatformError("YouTube не нашёл канал")
+        branding = items[0].get("brandingSettings") or {}
+        channel = dict(branding.get("channel") or {})
+        if description is not None:
+            channel["description"] = clean_text(description, 1000)
+        if keywords is not None:
+            # space-separated; multi-word keywords go in quotes
+            words = [k.replace('"', "").strip() for k in keywords if k.strip()]
+            channel["keywords"] = " ".join(f'"{w}"' if " " in w else w for w in words)[:500]
+        resp = self.http.put(CHANNELS_URL, params={"part": "brandingSettings"}, headers=auth,
+                             json={"id": channel_id, "brandingSettings": {**branding, "channel": channel}})
+        if resp.status_code == 403:
+            raise PlatformError("Нет права менять канал — отключите и заново подключите YouTube во вкладке «Соцсети»")
+        parse_json(resp, SERVICE)
 
     # --- publishing ---
     def validate(self, meta: PostMeta) -> None:
