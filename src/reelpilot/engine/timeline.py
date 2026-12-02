@@ -140,6 +140,37 @@ def protect_speech(body: list[Segment], words: list[Word], duration: float) -> l
     return merged
 
 
+_CURRENCY = ("$", "€", "₸", "₽", "£")
+_SUFFIX = re.compile(r"^(?:%|‰|₸|₽|€|\$|£)[.,!?…]*$")   # "70" + "%" -> "70%"
+_DECIMAL = re.compile(r"^[.,]\d")                     # "19" + ".99" -> "19.99"
+
+
+def join_split_numbers(words: list[Word], max_gap: float = .25) -> list[Word]:
+    """Speech-to-text often splits one number into tokens ("19" ".99", "70" "%", "$" "100",
+    "1" "000"); captions would show them with a stray space. Glue them back together."""
+    out: list[Word] = []
+    for w in words:
+        prev = out[-1] if out else None
+        glue = None
+        if prev is not None and w.start - prev.end <= max_gap:
+            p, t = prev.text, w.text
+            if p[-1:].isdigit() and (_DECIMAL.match(t) or _SUFFIX.match(t)):
+                glue = p + t
+            elif re.search(r"\d[.,]$", p) and t[:1].isdigit() and w.start - prev.end <= .12:
+                glue = p + t
+            elif p in _CURRENCY and t[:1].isdigit():
+                glue = p + t
+            elif re.fullmatch(r"\d{1,3}", p) and re.match(r"\d{3}(?!\d)", t) and w.start - prev.end <= .15:
+                glue = f"{p} {t}"
+        if glue is None:
+            out.append(w)
+            continue
+        out[-1] = replace(prev, end=w.end, text=glue, emphasis=prev.emphasis or w.emphasis,
+                          punch=prev.punch or w.punch, emoji=prev.emoji or w.emoji,
+                          broll=prev.broll or w.broll, gfx=prev.gfx or w.gfx)
+    return out
+
+
 def ends_sentence(text: str) -> bool:
     return text.rstrip('»”"\')]').endswith((".", "!", "?", "…"))
 

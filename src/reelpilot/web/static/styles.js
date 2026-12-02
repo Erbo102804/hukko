@@ -26,8 +26,9 @@
       <div class="reel-track" tabindex="-1">
         ${styles.map((s) => `
           <div class="reel${selectable && s.id === initial ? " selected" : ""}" data-id="${s.id}">
-            <video muted loop playsinline preload="none" poster="${esc(s.poster)}" src="${esc(s.video)}"></video>
-            <button type="button" class="reel-sound" aria-label="Включить звук: ${esc(s.name)}" aria-pressed="false">🔇</button>
+            ${s.video ? `<video muted loop playsinline preload="none" poster="${esc(s.poster || "")}" src="${esc(s.video)}"></video>
+            <button type="button" class="reel-sound" aria-label="Включить звук: ${esc(s.name)}" aria-pressed="false">🔇</button>`
+              : `<div class="reel-soon" aria-hidden="true"><b>${esc(s.name)}</b><span>Новый стиль · пример скоро</span></div>`}
             ${selectable ? `<label class="reel-pick">
               <input type="radio" name="${inputName}" value="${s.id}" ${s.id === initial ? "checked" : ""}>
               <span class="reel-check" aria-hidden="true">✓</span></label>` : ""}
@@ -38,7 +39,7 @@
 
     const track = root.querySelector(".reel-track");
     const cards = [...root.querySelectorAll(".reel")];
-    const videos = cards.map((c) => c.querySelector("video"));
+    const videos = cards.map((c) => c.querySelector("video")).filter(Boolean);
     const step = () => (cards[0]?.getBoundingClientRect().width || 220) + 14;
     let touched = false;
 
@@ -53,9 +54,11 @@
       }, { root: track, threshold: 0.6 });
       videos.forEach((v) => io.observe(v));
     } else {
-      cards.forEach((c, i) => {
-        c.addEventListener("mouseenter", () => play(videos[i]));
-        c.addEventListener("mouseleave", () => videos[i].pause());
+      cards.forEach((c) => {
+        const v = c.querySelector("video");
+        if (!v) return;
+        c.addEventListener("mouseenter", () => play(v));
+        c.addEventListener("mouseleave", () => v.pause());
       });
     }
 
@@ -64,9 +67,9 @@
       if (sound) {
         const video = sound.parentElement.querySelector("video");
         const on = video.muted;
-        videos.forEach((v, i) => {
+        videos.forEach((v) => {
           v.muted = true;
-          const b = cards[i].querySelector(".reel-sound");
+          const b = v.parentElement.querySelector(".reel-sound");
           b.textContent = "🔇";
           b.setAttribute("aria-pressed", "false");
         });

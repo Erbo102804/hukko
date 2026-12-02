@@ -113,8 +113,8 @@ class Layout:
 def layout_for(face: tuple[float, float] | None, captions: float) -> Layout:
     """Put titles above the head when there is room, else under the chin; counters and stickers
     in the free space between the face and the captions, or above the head."""
-    if face is None:
-        return Layout()
+    if face is None:   # no face found: centre, but always clear of a caption line placed high
+        return Layout(center=round(min(.5, captions - .18), 3))
     top, bottom = face
     title_h = .17                                   # two lines and the accent bar
     if top - .03 >= title_h + .04:

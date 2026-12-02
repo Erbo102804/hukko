@@ -415,9 +415,12 @@ def create_app(settings: Settings, transcriber: Transcriber,
     # --- billing ---
     @app.get("/api/styles")
     def styles():
-        return [{"id": key, "name": st.name, "tagline": st.tagline,
-                 "video": f"/static/styles/{key}.mp4", "poster": f"/static/styles/{key}.webp"}
-                for key, st in STYLES.items()]
+        def asset(key: str, ext: str) -> str | None:   # a style may ship before its preview reel
+            return f"/static/styles/{key}.{ext}" if (STATIC / "styles" / f"{key}.{ext}").is_file() else None
+        out = [{"id": key, "name": st.name, "tagline": st.tagline,
+                "video": asset(key, "mp4"), "poster": asset(key, "webp")}
+               for key, st in STYLES.items()]
+        return sorted(out, key=lambda s: s["video"] is None)    # reels with a preview come first
 
     @app.get("/api/plans")
     def plans():

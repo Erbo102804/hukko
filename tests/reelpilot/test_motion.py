@@ -98,10 +98,16 @@ def test_render_adds_motion_jump_cuts_and_shake(tmp_path):
 
 def test_layout_keeps_graphics_off_the_face():
     from reelpilot.engine.motion import Layout, layout_for
-    assert layout_for(None, .62) == Layout()
+    assert layout_for(None, .74) == Layout()
     low_face = layout_for((.35, .55), .75)              # room above the head
     assert low_face.title_top + .17 <= .35
     big_face = layout_for((.05, .45), .78)              # face at the top: title under the chin
     assert big_face.title_top >= .45 and big_face.center > .45
     full = layout_for((.02, .7), .72)                   # face fills the frame
     assert full.title_top == .04 and full.center == .12            # never on the mouth
+
+
+def test_graphics_stay_above_high_captions_without_a_face():
+    from reelpilot.engine.motion import layout_for
+    assert layout_for(None, .62).center == .44
+    assert layout_for(None, .74).center == .5

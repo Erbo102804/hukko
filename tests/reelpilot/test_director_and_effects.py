@@ -119,9 +119,14 @@ def test_styles_api(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False)
     styles = TestClient(app).get("/api/styles").json()
-    assert [s["id"] for s in styles] == list(STYLES)
-    for s in styles:
-        assert s["tagline"] and s["video"].endswith(f"/{s['id']}.mp4")
+    assert sorted(s["id"] for s in styles) == sorted(STYLES)
+    seen_placeholder = False
+    for s in styles:                         # styles with a preview reel come first, the rest show "soon"
+        assert s["tagline"]
+        if s["video"] is None:
+            seen_placeholder = True
+        else:
+            assert not seen_placeholder and s["video"].endswith(f"/{s['id']}.mp4")
 
 
 def test_transcript_marks_pauses_for_retake_detection():

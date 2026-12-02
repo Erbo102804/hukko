@@ -27,7 +27,7 @@ def build_command(
     progress: tuple[int, int, int, int] | None = None, sfx: Path | None = None,
     broll: list[tuple[Segment, Path]] | None = None, motion: Path | None = None,
     jumps: list[Segment] | None = None, jump_zoom: float = 1.0, shake: list[float] | None = None,
-    music: Path | None = None,
+    music: Path | None = None, letterbox: float = 0.0,
 ) -> list[str]:
     if not segments:
         raise ValueError("Nothing to render: no segments kept")
@@ -83,6 +83,11 @@ def build_command(
                      f"enable='between(t,{seg.start:.3f},{seg.end:.3f})'[cut{k}]")
         layer = f"cut{k}"
 
+    if letterbox > 0:        # cinema bars over footage and cutaways; titles and captions stay on top
+        bar = round(h * min(letterbox, .2))
+        parts.append(f"[{layer}]drawbox=x=0:y=0:w=iw:h={bar}:color=black:t=fill,"
+                     f"drawbox=x=0:y=ih-{bar}:w=iw:h={bar}:color=black:t=fill[lb]")
+        layer = "lb"
     if motion is not None:   # motion design sits over the footage and cutaways, under the captions
         parts.append(f"[{first_broll + len(broll)}:v]format=rgba,scale={w}:{h}[mo]")
         parts.append(f"[{layer}][mo]overlay=0:0:eof_action=pass:format=auto[moc]")

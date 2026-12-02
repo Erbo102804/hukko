@@ -144,6 +144,26 @@ def _fit(draw: ImageDraw.ImageDraw, words: tuple[str, ...], style: EditingStyle,
         size = int(size * 0.93)
 
 
+def contrast(color: tuple) -> tuple:
+    """Black or white text on a coloured plate, whichever reads better."""
+    r, g, b = color[:3]
+    return (17, 17, 17, 255) if (r * 299 + g * 587 + b * 114) / 1000 > 150 else WHITE
+
+
+def _card(img: Image.Image, boxes: list, size: int, fill: tuple) -> Image.Image:
+    """One rounded card behind all caption lines, floating on a soft shadow (notification look)."""
+    pad_x, pad_y = size * .7, size * .45
+    rect = (min(b[0] for b in boxes) - pad_x, boxes[0][1] - pad_y,
+            max(b[2] for b in boxes) + pad_x, boxes[-1][3] + pad_y)
+    radius = size * .55
+    shade = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rounded_rectangle((rect[0], rect[1] + size * .18, rect[2], rect[3] + size * .18),
+                                            radius=radius, fill=(0, 0, 0, 110))
+    img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(size / 3)))
+    ImageDraw.Draw(img).rounded_rectangle(rect, radius=radius, fill=fill)
+    return img
+
+
 def render_frame(event: CaptionEvent | None, width: int, height: int,
                  style: EditingStyle = CLASSIC, scale: float = 1.0) -> Image.Image:
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -173,24 +193,30 @@ def render_frame(event: CaptionEvent | None, width: int, height: int,
         boxes.append((x, y, x + total, y + line_h))
         for i, w in zip(line, widths):
             if i == event.active:
-                color = style.accent
+                color = contrast(style.accent) if style.active_box else style.accent
             elif i < len(event.keys) and event.keys[i]:
                 color = keyword
             else:
-                color = WHITE
+                color = style.ink
             f, s = fonts[i]
             a2, d2 = f.getmetrics()
+            if i == event.active and style.active_box:
+                chip = (x - size * .16, y + line_h * .06, x + w + size * .16, y + line_h * .94)
+                s = 0                                # no outline on the plate: cleaner
             placed.append((x, y + line_h / 2 - (a2 + d2) / 2, event.words[i], f, s, color))
             x += w + space
 
-    if style.box:
+    if style.box and style.card:
+        img = _card(img, boxes, size, style.box)
+        draw = ImageDraw.Draw(img)
+    elif style.box:
         pad_x, pad_y = size * .45, size * .28
         for x0, y0, x1, y1 in boxes:
             draw.rounded_rectangle((x0 - pad_x, y0 - pad_y, x1 + pad_x, y1 + pad_y),
                                    radius=size * .35, fill=style.box)
     y = top
-    # a soft shadow under outlined text lifts it off busy backgrounds, like pro captions
-    if not style.box and stroke:
+    # a soft shadow under the text lifts it off busy backgrounds, like pro captions
+    if not style.box:
         shade = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         sd = ImageDraw.Draw(shade)
         for px, py, text, f, s, _ in placed:
@@ -207,13 +233,12 @@ def render_frame(event: CaptionEvent | None, width: int, height: int,
                     stroke_fill=style.glow)
         img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(size / 5)))
         draw = ImageDraw.Draw(img)
+    if style.active_box and 0 <= event.active < len(event.words):
+        draw.rounded_rectangle(chip, radius=size * .18, fill=style.accent)
     for px, py, text, f, s, color in placed:
         if s:
             draw.text((px, py), text, font=f, fill=color, stroke_width=s, stroke_fill=STROKE)
         else:
-            shadow = (0, 0, 0, 150) if not style.box else None
-            if shadow:
-                draw.text((px + size * .04, py + size * .05), text, font=f, fill=shadow)
             draw.text((px, py), text, font=f, fill=color)
 
     if style.emoji and event.emoji:

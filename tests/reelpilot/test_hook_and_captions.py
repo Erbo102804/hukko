@@ -58,3 +58,29 @@ def test_write_overlay_covers_full_duration(tmp_path):
     durations = [float(l.split()[1]) for l in listing.read_text().splitlines() if l.startswith("duration")]
     assert abs(sum(durations) - 4.0) < 1e-6
     assert (tmp_path / "cap_00000.png").exists()
+
+
+def test_new_caption_looks_render():
+    from reelpilot.engine.captions import CaptionEvent, contrast, render_frame
+    from reelpilot.engine.styles import STYLES
+
+    ev = CaptionEvent(0, 1, ("за", "19.99", "только"), 1, (False, False, True))
+    for key in ("native", "retention", "cinema", "vlog", "notify"):
+        img = render_frame(ev, 540, 960, STYLES[key])
+        assert img.getbbox() is not None                        # something is drawn
+    chip = render_frame(ev, 540, 960, STYLES["retention"])
+    assert (255, 214, 0) in {px[:3] for px in chip.getdata() if px[3] == 255}   # yellow plate
+    assert contrast((255, 214, 0, 255))[0] < 50 and contrast((10, 10, 10, 255))[0] == 255
+
+
+def test_letterbox_bars_are_drawn():
+    from pathlib import Path
+
+    from reelpilot.engine.models import MediaInfo, Segment
+    from reelpilot.engine.render import build_command
+
+    info = MediaInfo(duration=4, width=1080, height=1920, has_audio=False)
+    cmd = build_command(Path("in.mp4"), Path("out.mp4"),
+                        [Segment(0, 4)], info, (1080, 1920), True, letterbox=.1)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert "drawbox=x=0:y=0:w=iw:h=192" in graph and "y=ih-192" in graph

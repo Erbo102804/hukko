@@ -24,6 +24,7 @@ from reelpilot.engine.director import ClaudeDirector, HeuristicDirector  # noqa:
 from reelpilot.engine.pipeline import edit_video  # noqa: E402
 from reelpilot.engine.styles import STYLES  # noqa: E402
 from reelpilot.engine.transcribe import WhisperTranscriber  # noqa: E402
+from reelpilot.web.config import load_env_file  # noqa: E402
 
 OUT = ROOT / "src/reelpilot/web/static/styles"
 
@@ -32,11 +33,12 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("clip", type=Path)
     p.add_argument("--lang", default="ru")
-    p.add_argument("--seconds", type=float, default=9.0, help="length of each preview")
+    p.add_argument("--seconds", type=float, default=14.0, help="length of each preview")
     p.add_argument("--only", nargs="*", help="style keys to render")
     args = p.parse_args()
 
     OUT.mkdir(parents=True, exist_ok=True)
+    load_env_file()                     # same keys as the server, so the AI director edits the previews
     whisper = WhisperTranscriber("small")
     cache: dict = {}
 
@@ -59,7 +61,7 @@ def main() -> int:
             edit_video(clip, full, style.options(args.lang), transcribe, director=director)
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error", "-i", str(full), "-t", str(args.seconds),
-                "-vf", "scale=540:960", "-c:v", "libx264", "-crf", "27", "-preset", "slow",
+                "-vf", "scale=720:1280", "-c:v", "libx264", "-crf", "24", "-preset", "slow",
                 "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(OUT / f"{key}.mp4"),
             ], check=True)
             frame = Path(tmp) / "poster.png"

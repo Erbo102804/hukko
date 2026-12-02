@@ -123,6 +123,7 @@ def edit_video(
 
     log("Распознаю речь…")
     words, language = transcriber(source, options.language) if info.has_audio else ([], None)
+    words = tl.join_split_numbers(words)
 
     log("Ищу паузы…")
     if info.has_audio:
@@ -247,7 +248,8 @@ def edit_video(
                                 punches=punches, punch_zoom=style.punch_zoom, grade=grade,
                                 progress=style.progress, sfx=fx,
                                 broll=[(seg, clip) for seg, _q, clip in cutaways], motion=motion,
-                                jumps=jumps, jump_zoom=style.jump_zoom, shake=hits, music=bed_path)
+                                jumps=jumps, jump_zoom=style.jump_zoom, shake=hits, music=bed_path,
+                                letterbox=style.letterbox)
         rnd.render(cmd)
 
     result = EditResult(

@@ -19,6 +19,11 @@ GRADE_WARM = "colortemperature=temperature=5600,eq=saturation=1.12:contrast=1.04
 GRADE_CINEMA = "curves=preset=medium_contrast,eq=saturation=0.92,vignette=PI/5"
 GRADE_CLEAN = "eq=contrast=1.04:brightness=0.01:saturation=1.05"
 GRADE_NIGHT = "eq=contrast=1.12:saturation=1.25:brightness=-0.02,vignette=PI/4"
+GRADE_GOLDEN = "colortemperature=temperature=5000,eq=contrast=1.07:saturation=1.16,vignette=PI/6"
+# teal shadows, orange highlights: the blockbuster look
+GRADE_TEAL_ORANGE = ("colorbalance=rs=-.05:bs=.06:rh=.06:bh=-.05,curves=preset=medium_contrast,"
+                     "eq=saturation=0.92,vignette=PI/5")
+INK: RGBA = (20, 20, 22, 255)
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,10 @@ class EditingStyle:
     jump_zoom: float = 1.0           # framing change on every cut (1 = off), like jump-cut edits
     shake: bool = False              # short camera shake on hits
     music: str = "upbeat"            # background bed: calm | upbeat | energetic | "" (none)
+    ink: RGBA = WHITE                # colour of the words not being spoken
+    active_box: bool = False         # the spoken word sits on an accent-coloured plate
+    card: bool = False               # one floating card (box colour) behind the whole caption
+    letterbox: float = 0.0           # cinema bars top and bottom, share of frame height
 
     def options(self, language):
         return EditOptions(language=language, caption_style=self, words_per_caption=self.words,
@@ -63,6 +72,32 @@ CLASSIC = EditingStyle(
 
 STYLES: dict[str, EditingStyle] = {
     "classic": CLASSIC,
+    "native": EditingStyle(
+        "Нативный", 4, .45, .09, False, .056, .70, INK, False, font="sans", box=(255, 255, 255, 245),
+        ink=INK, keyword=INK, stroke=0, animation="none", close_zoom=1.0, grade=GRADE_CLEAN,
+        motion="none", music="",
+        tagline="Как встроенный текст TikTok и Reels: белая плашка, без эффектов — живо и по-настоящему."),
+    "retention": EditingStyle(
+        "Удержание", 2, .28, .04, True, .1, .62, (255, 214, 0, 255), font="black", active_box=True,
+        keyword=(90, 220, 255, 255), close_zoom=1.12, shot_spacing=2.0, animation="bounce", emoji=True,
+        punch_zoom=1.2, sfx=True, grade=GRADE_PUNCHY, progress=(255, 214, 0, 235), jump_zoom=1.18,
+        shake=True, music="energetic",
+        tagline="Слово на жёлтой плашке, смена кадра каждые 2 секунды, звуки — максимум досмотров."),
+    "cinema": EditingStyle(
+        "Кино", 4, .70, .15, True, .056, .80, (255, 222, 160, 255), False, font="sans", stroke=0,
+        keyword=(255, 222, 160, 255), close_zoom=1.06, shot_spacing=5, animation="none",
+        grade=GRADE_TEAL_ORANGE, jump_zoom=1.12, motion="light", music="calm", letterbox=.1,
+        tagline="Кинополосы, сине-оранжевый цвет, смена планов и титры — дорого и атмосферно."),
+    "vlog": EditingStyle(
+        "Влог", 3, .50, .10, True, .07, .72, (255, 230, 150, 255), False, font="sans", stroke=0,
+        keyword=(255, 200, 120, 255), emoji=True, punch_zoom=1.08, sfx=True, grade=GRADE_GOLDEN,
+        jump_zoom=1.08, music="upbeat",
+        tagline="Тёплый «золотой час», мягкие субтитры с тенью, эмодзи и лёгкая музыка — для влогов."),
+    "notify": EditingStyle(
+        "Уведомления", 5, .45, .08, True, .058, .70, (10, 132, 255, 255), False, font="sans",
+        box=(255, 255, 255, 242), card=True, ink=INK, keyword=(10, 132, 255, 255), stroke=0,
+        emoji=True, punch_zoom=1.08, sfx=True, grade=GRADE_CLEAN, jump_zoom=1.06,
+        tagline="Фразы всплывают карточками, как уведомления на iPhone — чисто и современно."),
     "pulse": EditingStyle(
         "Пульс", 1, .30, .045, True, .125, .59, (216, 255, 62, 255), close_zoom=1.14,
         shot_spacing=2.2, animation="bounce", punch_zoom=1.2, sfx=True, grade=GRADE_PUNCHY,

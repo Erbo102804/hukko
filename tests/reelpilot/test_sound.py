@@ -23,7 +23,8 @@ def test_music_bed_is_stereo_normalised_and_fades(tmp_path):
 
 def test_styles_pick_a_mood():
     assert STYLES["hormozi"].music == "energetic" and STYLES["story"].music == "calm"
-    assert all(s.music in music.MOODS for s in STYLES.values())
+    assert all(s.music in music.MOODS or s.music == "" for s in STYLES.values())
+    assert STYLES["native"].music == ""          # native look: just the voice, no bed
 
 
 def test_pops_land_on_graphics_but_not_on_hits(tmp_path):

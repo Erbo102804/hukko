@@ -64,3 +64,23 @@ def test_close_shots_follow_phrases_and_respect_spacing():
              Word(4.1, 5.4, "Дальше."), Word(7.5, 9, "Финал.")]
     assert tl.close_shots(words, 2.2) == [Segment(2.4, 4), Segment(7.5, 9)]
     assert tl.close_shots(words, 7) == [Segment(7.5, 9)]
+
+
+@pytest.mark.parametrize("tokens, expected", [
+    (["за", "19", ".99", "только"], ["за", "19.99", "только"]),
+    (["70", "%", "бизнеса"], ["70%", "бизнеса"]),
+    (["цена", "$", "100"], ["цена", "$100"]),
+    (["2", ",5", "часа"], ["2,5", "часа"]),
+    (["1", "000", "подписчиков"], ["1 000", "подписчиков"]),
+    (["50", "%."], ["50%."]),
+])
+def test_split_numbers_are_glued_back(tokens, expected):
+    words = [Word(i * .3, i * .3 + .25, t) for i, t in enumerate(tokens)]
+    out = tl.join_split_numbers(words)
+    assert [w.text for w in out] == expected
+    assert out[-1].end == words[-1].end
+
+
+def test_numbers_far_apart_or_sentence_end_stay_separate():
+    words = [Word(0, .3, "19."), Word(1.2, 1.5, "99"), Word(2, 2.3, "в"), Word(2.35, 2.6, "2024")]
+    assert [w.text for w in tl.join_split_numbers(words)] == ["19.", "99", "в", "2024"]
