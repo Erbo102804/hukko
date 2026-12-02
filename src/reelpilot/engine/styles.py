@@ -59,6 +59,7 @@ class EditingStyle:
     active_box: bool = False         # the spoken word sits on an accent-coloured plate
     card: bool = False               # one floating card (box colour) behind the whole caption
     letterbox: float = 0.0           # cinema bars top and bottom, share of frame height
+    title_fx: str = "sweep"          # title entrance: pop | sweep (pop + light sweep) | type (typewriter)
 
     def options(self, language):
         return EditOptions(language=language, caption_style=self, words_per_caption=self.words,
@@ -87,7 +88,7 @@ STYLES: dict[str, EditingStyle] = {
         "Кино", 4, .70, .15, True, .056, .80, (255, 222, 160, 255), False, font="sans", stroke=0,
         keyword=(255, 222, 160, 255), close_zoom=1.06, shot_spacing=5, animation="none",
         grade=GRADE_TEAL_ORANGE, jump_zoom=1.12, motion="light", music="calm", letterbox=.1,
-        tagline="Кинополосы, сине-оранжевый цвет, смена планов и титры — дорого и атмосферно."),
+        title_fx="type", tagline="Кинополосы, сине-оранжевый цвет, смена планов и титры — дорого и атмосферно."),
     "vlog": EditingStyle(
         "Влог", 3, .50, .10, True, .07, .72, (255, 230, 150, 255), False, font="sans", stroke=0,
         keyword=(255, 200, 120, 255), emoji=True, punch_zoom=1.08, sfx=True, grade=GRADE_GOLDEN,
@@ -97,7 +98,7 @@ STYLES: dict[str, EditingStyle] = {
         "Уведомления", 5, .45, .08, True, .058, .70, (10, 132, 255, 255), False, font="sans",
         box=(255, 255, 255, 242), card=True, ink=INK, keyword=(10, 132, 255, 255), stroke=0,
         emoji=True, punch_zoom=1.08, sfx=True, grade=GRADE_CLEAN, jump_zoom=1.06,
-        tagline="Фразы всплывают карточками, как уведомления на iPhone — чисто и современно."),
+        title_fx="type", tagline="Фразы всплывают карточками, как уведомления на iPhone — чисто и современно."),
     "pulse": EditingStyle(
         "Пульс", 1, .30, .045, True, .125, .59, (216, 255, 62, 255), close_zoom=1.14,
         shot_spacing=2.2, animation="bounce", punch_zoom=1.2, sfx=True, grade=GRADE_PUNCHY,
@@ -105,7 +106,7 @@ STYLES: dict[str, EditingStyle] = {
     "story": EditingStyle(
         "Рассказ", 5, .85, .18, False, .058, .75, WHITE, False, close_zoom=1.045, shot_spacing=7,
         keyword=(255, 226, 150, 255), animation="none", grade=GRADE_CINEMA,
-        motion="light", music="calm", tagline="Спокойный темп, белые субтитры фразами, киношный цвет."),
+        motion="light", music="calm", title_fx="type", tagline="Спокойный темп, белые субтитры фразами, киношный цвет."),
     "hormozi": EditingStyle(
         "Хормози", 2, .32, .05, True, .11, .62, (255, 230, 0, 255), font="impact",
         keyword=(46, 230, 90, 255), close_zoom=1.1, shot_spacing=2.6, animation="bounce",
@@ -119,12 +120,12 @@ STYLES: dict[str, EditingStyle] = {
         "Подкаст", 4, .60, .12, True, .062, .74, (255, 214, 0, 255), False, font="sans",
         box=(12, 12, 14, 215), stroke=0, animation="none", close_zoom=1.06, shot_spacing=5,
         grade=GRADE_CLEAN,
-        motion="light", music="calm", tagline="Субтитры на тёмной плашке, ровный темп — для интервью и подкастов."),
+        motion="light", music="calm", title_fx="type", tagline="Субтитры на тёмной плашке, ровный темп — для интервью и подкастов."),
     "expert": EditingStyle(
         "Эксперт", 4, .50, .09, True, .066, .72, WHITE, False, font="sans",
         keyword=(90, 170, 255, 255), stroke=1 / 12, animation="pop", punch_zoom=1.1,
         grade=GRADE_CLEAN, progress=(90, 170, 255, 235),
-        jump_zoom=1.06, tagline="Чистый деловой вид, синие ключевые слова, полоса прогресса."),
+        jump_zoom=1.06, title_fx="type", tagline="Чистый деловой вид, синие ключевые слова, полоса прогресса."),
     "neon": EditingStyle(
         "Неон", 2, .38, .06, True, .1, .62, (0, 240, 255, 255), font="condensed",
         keyword=(255, 60, 220, 255), glow=(0, 200, 255, 200), stroke=1 / 14, animation="bounce",
@@ -138,5 +139,10 @@ STYLES: dict[str, EditingStyle] = {
         "Минимал", 4, .55, .1, False, .052, .78, WHITE, False, font="light", stroke=0,
         keyword=(255, 255, 255, 255), animation="none", close_zoom=1.0,
         grade="eq=saturation=0.9:contrast=1.03",
-        motion="light", music="calm", tagline="Тонкий шрифт без обводки, без эффектов — эстетика и спокойствие."),
+        motion="light", music="calm", title_fx="type", tagline="Тонкий шрифт без обводки, без эффектов — эстетика и спокойствие."),
 }
+
+# catalogue order: new looks alternate with the older ones so the picker never shows the same reel twice in a row
+ORDER = ("classic", "native", "pulse", "retention", "story", "cinema", "hormozi", "vlog", "blogger",
+         "notify", "podcast", "expert", "neon", "sales", "minimal")
+STYLES = {k: STYLES[k] for k in ORDER} | {k: v for k, v in STYLES.items() if k not in ORDER}

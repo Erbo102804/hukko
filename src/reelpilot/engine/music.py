@@ -73,13 +73,22 @@ def _place(track: np.ndarray, sound: np.ndarray, at: float, gain: float) -> None
     track[i:i + len(piece)] += piece * gain
 
 
-def bed(total: float, mood: str = "upbeat", key: str = "C", seed: int = 1) -> np.ndarray:
-    """Stereo bed of `total` seconds, peak-normalised to 1, with gentle fade in/out."""
+def bpm_of(mood: str) -> int:
+    return MOODS.get(mood, MOODS["upbeat"])[0]
+
+
+def bed(total: float, mood: str = "upbeat", key: str = "C", seed: int = 1,
+        offset: float = 0.0) -> np.ndarray:
+    """Stereo bed of `total` seconds, peak-normalised to 1, with gentle fade in/out.
+    Bars start at `offset` seconds (mod one bar), so the grid can be lined up with the edit."""
     bpm, kick, hats, bass, pluck = MOODS.get(mood, MOODS["upbeat"])
     beat = 60 / bpm
     bar = beat * 4
+    lead = (bar - offset % bar) % bar          # render this much extra and drop it from the start
     n = int(total * RATE)
-    left, right = np.zeros(n), np.zeros(n)
+    full = int((total + lead) * RATE) + 1
+    left, right = np.zeros(full), np.zeros(full)
+    total = total + lead
     rng = np.random.default_rng(seed)
     base = 48 + KEYS.get(key, 0)              # C3-ish
     kick_s, tone_n = _kick(int(.35 * RATE)), int(beat * RATE)
@@ -107,7 +116,8 @@ def bed(total: float, mood: str = "upbeat", key: str = "C", seed: int = 1) -> np
             if pluck:
                 p = _tone(_midi_hz(notes[(b + k) % len(notes)] + 12), tone_n, 7)
                 _place(left if k % 2 else right, p, t + beat / 2, .22)
-    out = np.stack([left, right], axis=1)
+    skip = int(lead * RATE)
+    out = np.stack([left, right], axis=1)[skip:skip + n]
     peak = np.abs(out).max() or 1
     out /= peak
     fade_in, fade_out = min(n, int(.8 * RATE)), min(n, int(1.5 * RATE))
@@ -116,12 +126,12 @@ def bed(total: float, mood: str = "upbeat", key: str = "C", seed: int = 1) -> np
     return out
 
 
-def write_bed(total: float, mood: str, path: Path, seed: int = 1) -> Path | None:
+def write_bed(total: float, mood: str, path: Path, seed: int = 1, offset: float = 0.0) -> Path | None:
     """WAV for the render; None when there is nothing to play."""
     if not mood or total < 1:
         return None
     keys = list(KEYS)
-    data = bed(total, mood, keys[seed % len(keys)], seed)
+    data = bed(total, mood, keys[seed % len(keys)], seed, offset)
     with wave.open(str(path), "wb") as f:
         f.setnchannels(2)
         f.setsampwidth(2)

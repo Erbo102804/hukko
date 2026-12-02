@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
+from . import beat
 from . import captions as cap
 from . import music as bed
 from . import sfx as sound
@@ -191,16 +192,25 @@ def edit_video(
             listing = cap.write_overlay(events, total, size[0], size[1], Path(tmp), style)
         motion = None
         graphics = motion_graphics(out_words, total)
+        music_on = bool(options.music and style.music and info.has_audio)
+        offset = 0.0
+        if music_on:   # line the beat grid up with the edit, then pull push-ins and graphics onto it
+            bpm = bed.bpm_of(style.music)
+            offset = beat.best_offset([p.start for p in punches] + [g.start for g in graphics], bpm,
+                                      tl.cut_points(segments, min_skip=0))
+            grid = beat.beat_grid(total, bpm, offset)
+            punches, shots = beat.snap_segments(punches, grid), beat.snap_segments(shots, grid)
+            graphics = beat.snap_graphics(graphics, grid)
         fx = None
         if style.sfx and info.has_audio:
             cuts = tl.cut_points(segments, min_skip=.8, min_gap=2.5)
             pops = [g.start for g in graphics if g.kind != "title"] if style.motion != "none" else []
             fx = sound.build_track(total, cuts, [p.start for p in punches], Path(tmp) / "sfx.wav", pops=pops)
         bed_path = None
-        if options.music and style.music and info.has_audio:
+        if music_on:
             # the same reel always gets the same tune; different reels get different keys
             seed = sum(map(ord, source.name)) % 97
-            bed_path = bed.write_bed(total, style.music, Path(tmp) / "music.wav", seed=seed)
+            bed_path = bed.write_bed(total, style.music, Path(tmp) / "music.wav", seed=seed, offset=offset)
         if graphics and style.motion != "none":
             log("Анимирую графику…")
             flashes = [g.start for g in graphics if g.kind == "sticker"]

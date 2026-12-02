@@ -11,13 +11,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from .captions import FRAME, STROKE, WHITE, _font
 from .styles import CLASSIC, EditingStyle
 
 IN, OUT, COUNT = .36, .22, .7          # seconds: entrance, exit, count-up
 STAGGER = .07                          # title words appear one after another
+CHAR, CARET = .045, .9                 # typewriter: seconds per letter, caret blink after typing
+SWEEP, SWEEP_EVERY = .55, 2.4          # light sweep over a title: duration, repeat period
 KINDS = ("title", "counter", "sticker", "list")
 
 
@@ -135,11 +137,83 @@ def layout_for(face: tuple[float, float] | None, captions: float) -> Layout:
 LAYOUT = Layout()
 
 
-def _title(img: Image.Image, g: Graphic, t: float, style: EditingStyle, lay: Layout = LAYOUT) -> None:
-    w, h = img.size
+def _title_lines(img: Image.Image, g: Graphic, style: EditingStyle):
+    w, _h = img.size
     size = int(w * .088)
     font = _font(style.font, size)
-    lines = _wrap(g.text.upper(), font, w * .82)[:3]
+    return size, font, _wrap(g.text.upper(), font, w * .82)[:3]
+
+
+def typed_chars(g: Graphic, t: float) -> int:
+    return max(0, int((t - g.start) / CHAR))
+
+
+def sweep_phase(g: Graphic, t: float, words: int) -> float | None:
+    """0..1 while a light sweep crosses the title, else None (first right after it lands)."""
+    landed = g.start + IN + STAGGER * max(0, words - 1)
+    if t < landed:
+        return None
+    local = (t - landed) % SWEEP_EVERY
+    return local / SWEEP if local < SWEEP and t < g.end - OUT else None
+
+
+def _sweep(img: Image.Image, lines, font, size: float, top: float, line_h: float, phase: float) -> None:
+    """A soft diagonal band of light passes over the title letters."""
+    w, h = img.size
+    mask = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(mask)
+    for li, line in enumerate(lines):
+        md.text(((w - md.textlength(line, font=font)) / 2, top + li * line_h), line, font=font, fill=255)
+    band_w = int(w * .22)
+    strip = Image.new("L", (band_w, 1))
+    strip.putdata([int(255 * math.sin(math.pi * x / max(1, band_w - 1))) for x in range(band_w)])
+    cx = -band_w + (w + 2 * band_w) * phase
+    band = Image.new("L", (w, h), 0)
+    band.paste(strip.resize((band_w, h)), (int(cx - band_w / 2), 0))
+    band = band.transform((w, h), Image.AFFINE, (1, .35, -top * .35, 0, 1, 0))   # lean it diagonally
+    light = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    light.putalpha(ImageChops.multiply(mask, band).point(lambda v: int(v * .85)))
+    img.alpha_composite(light)
+
+
+def _title_typed(img: Image.Image, g: Graphic, t: float, style: EditingStyle, lay: Layout) -> None:
+    """Typewriter: letters appear one by one behind a blinking cursor, lines keep their final place."""
+    w, h = img.size
+    size, font, lines = _title_lines(img, g, style)
+    line_h = size * 1.18
+    top = h * lay.title_top
+    out = ease_out(1 - (g.end - t) / OUT) if g.end - t < OUT else 0.0
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    left = typed_chars(g, t)
+    total = sum(len(x) for x in lines)
+    caret = None
+    for li, line in enumerate(lines):
+        lw = d.textlength(line, font=font)
+        x, y = (w - lw) / 2, top + li * line_h
+        shown = line[:max(0, min(len(line), left))]
+        left -= len(line)
+        if shown:
+            d.text((x, y), shown, font=font, fill=WHITE, stroke_width=max(3, size // 11), stroke_fill=STROKE)
+        if 0 < len(shown) < len(line) or (shown == line and left <= 0 and caret is None):
+            caret = (x + d.textlength(shown, font=font) + size * .08, y)
+        if not shown:
+            break
+    done_at = g.start + total * CHAR
+    if caret and (t < done_at or (t < done_at + CARET and int((t - done_at) / .25) % 2 == 0)):
+        cx, cy = caret
+        d.rectangle((cx, cy + size * .12, cx + size * .09, cy + size * 1.05), fill=style.accent)
+    if out > 0:
+        layer.putalpha(layer.getchannel("A").point(lambda v: int(v * (1 - out))))
+    img.alpha_composite(layer)
+
+
+def _title(img: Image.Image, g: Graphic, t: float, style: EditingStyle, lay: Layout = LAYOUT) -> None:
+    if style.title_fx == "type":
+        _title_typed(img, g, t, style, lay)
+        return
+    w, h = img.size
+    size, font, lines = _title_lines(img, g, style)
     d = ImageDraw.Draw(img)
     line_h = size * 1.18
     top = h * lay.title_top
@@ -171,6 +245,9 @@ def _title(img: Image.Image, g: Graphic, t: float, style: EditingStyle, lay: Lay
                 y = top + li * line_h + (1 - p) * size * .9 - out * size * .5
                 _paste(img, layer, x + ww / 2, y + line_h / 2, 1.0, 0.0, alpha)
             x += ww + space
+    phase = sweep_phase(g, t, len(words)) if style.title_fx == "sweep" else None
+    if phase is not None:
+        _sweep(img, lines, font, size, top, line_h, phase)
 
 
 def _counter(img: Image.Image, g: Graphic, t: float, style: EditingStyle, lay: Layout = LAYOUT) -> None:
@@ -236,9 +313,18 @@ def render_motion(graphics: list[Graphic], flashes: list[float], t: float, width
     return img
 
 
-def _animating(graphics: list[Graphic], flashes: list[float], t: float) -> bool:
+def _title_busy(g: Graphic, t: float, style: EditingStyle) -> bool:
+    if style.title_fx == "type":
+        return t < g.start + len(g.text) * CHAR + CARET
+    return style.title_fx == "sweep" and sweep_phase(g, t, len(g.text.split())) is not None
+
+
+def _animating(graphics: list[Graphic], flashes: list[float], t: float,
+               style: EditingStyle = CLASSIC) -> bool:
     for g in graphics:
         if g.start <= t < g.end:
+            if g.kind == "title" and _title_busy(g, t, style):
+                return True
             settle = COUNT if g.kind == "counter" else IN + (STAGGER * 6 if g.kind == "title" else 0)
             if t < g.start + max(settle, 1.2 if g.kind == "sticker" else 0) or t >= g.end - OUT:
                 return True
@@ -259,7 +345,7 @@ def write_motion(graphics: list[Graphic], flashes: list[float], total: float, wi
     k = 0
     while k < steps:
         t = k * FRAME
-        if _animating(graphics, flashes, t):
+        if _animating(graphics, flashes, t, style):
             path = out_dir / f"mo_{k:06d}.png"
             render_motion(graphics, flashes, t, width, height, style, lay).save(path, compress_level=1)
             entries.append((path, FRAME))
@@ -267,7 +353,7 @@ def write_motion(graphics: list[Graphic], flashes: list[float], total: float, wi
             continue
         state = tuple(i for i, g in enumerate(graphics) if g.start <= t < g.end)
         n = 1
-        while k + n < steps and not _animating(graphics, flashes, (k + n) * FRAME) and \
+        while k + n < steps and not _animating(graphics, flashes, (k + n) * FRAME, style) and \
                 tuple(i for i, g in enumerate(graphics) if g.start <= (k + n) * FRAME < g.end) == state:
             n += 1
         if state not in held:
