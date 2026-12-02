@@ -19,6 +19,7 @@ import httpx
 MAX_BYTES = 120 * 1024 * 1024
 CACHE_LIMIT = 3 * 1024 ** 3
 SEARCH_TTL = 24 * 3600
+CHROMA_LIMIT = .06          # a cutaway with more flat key-green/blue than this is a green-screen plate
 
 
 class StockError(Exception):
@@ -38,8 +39,42 @@ def relevance(query: str, tags: list[str]) -> float:
     return hit / len(words)
 
 
+# Stock that looks cheap in a reel: chroma-key plates, mock-ups, templates, cut-outs on flat colour
+JUNK = re.compile(r"green\s*screen|greenscreen|chroma|blue\s*screen|mock\s*-?up|template|isolated|"
+                  r"alpha\s*channel|transparent|cut\s*out|placeholder", re.I)
+
+
+def junk(video: dict) -> bool:
+    return bool(JUNK.search(" ".join(video.get("tags", [])) + " " + str(video.get("url", ""))))
+
+
+def chroma_share(path: Path, samples: int = 3) -> float:
+    """Largest share of a sampled frame that is flat chroma-key green or blue (0..1).
+    Catches green-screen plates whose tags never say so (a phone with a green screen)."""
+    import subprocess
+
+    import numpy as np
+
+    worst = 0.0
+    for k in range(samples):
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", str(.5 + k * 1.5), "-i", str(path), "-frames:v", "1",
+             "-vf", "scale=96:96", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+        if len(proc.stdout) != 96 * 96 * 3:
+            continue
+        px = np.frombuffer(proc.stdout, np.uint8).reshape(-1, 3).astype(int)
+        r, g, b = px[:, 0], px[:, 1], px[:, 2]
+        # key colours are far more saturated than grass or sky: (0, 255, 0)-ish, (0, 70, 255)-ish
+        green = (g > 170) & (r < 110) & (b < 110) & (g - np.maximum(r, b) > 100)
+        blue = (b > 170) & (r < 90) & (g < 140) & (b - np.maximum(r, g) > 90)
+        worst = max(worst, float(green.mean()), float(blue.mean()))
+    return worst
+
+
 def relevant(videos: list[dict], query: str, need: float = .5) -> list[dict]:
-    """Keep clips that match at least half the query, best match first (popularity breaks ties)."""
+    """Keep clips that match at least half the query, best match first (popularity breaks ties).
+    Green-screen plates, mock-ups and other junk never make it into a reel."""
+    videos = [v for v in videos if not junk(v)]
     scored = [(relevance(query, v.get("tags", [])), i, v) for i, v in enumerate(videos)]
     return [v for score, _i, v in sorted(scored, key=lambda x: (-x[0], x[1])) if score >= need]
 
@@ -170,11 +205,15 @@ class Stock:
             if not videos:
                 return None
             long_enough = [v for v in videos if v["duration"] >= seconds]
-            video = (long_enough or videos)[0]
-            used.add(video["id"])
-            clip = folder / f"broll_{len(used)}.mp4"
-            shutil.copyfile(self.download(video), clip)
-            return clip
+            for video in (long_enough or videos)[:4]:
+                used.add(video["id"])
+                path = self.download(video)
+                if chroma_share(path) > CHROMA_LIMIT:      # a green-screen plate: try the next clip
+                    continue
+                clip = folder / f"broll_{len(used)}.mp4"
+                shutil.copyfile(path, clip)
+                return clip
+            return None
         return fetch
 
 

@@ -157,6 +157,9 @@ def edit_video(
         words, spans = apply_plan(words, plan)
         retakes = len(spans)
         body = tl.cut_spans(body, spans, options.min_keep)
+        # no wordless heads and tails: no fumbling with the phone at the joins or after the last word
+        body = tl.trim_to_speech(body, words, lead=max(.1, options.padding), tail=max(.25, options.padding + .15),
+                                 min_keep=options.min_keep)
     if not body:
         body = [Segment(0.0, info.duration)]
         warnings.append("Не нашёл речь: оставил видео целиком")

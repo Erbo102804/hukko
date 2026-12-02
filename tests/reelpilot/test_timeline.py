@@ -84,3 +84,10 @@ def test_split_numbers_are_glued_back(tokens, expected):
 def test_numbers_far_apart_or_sentence_end_stay_separate():
     words = [Word(0, .3, "19."), Word(1.2, 1.5, "99"), Word(2, 2.3, "в"), Word(2.35, 2.6, "2024")]
     assert [w.text for w in tl.join_split_numbers(words)] == ["19.", "99", "в", "2024"]
+
+
+def test_trim_to_speech_drops_wordless_heads_tails_and_pieces():
+    words = [Word(1.0, 1.4, "ошибка"), Word(1.5, 2.0, "два"), Word(6.0, 6.5, "чаще")]
+    body = [Segment(0.0, 3.0), Segment(3.2, 4.5), Segment(5.5, 9.0)]   # middle piece: just rustle
+    out = tl.trim_to_speech(body, words, lead=.1, tail=.3)
+    assert out == [Segment(0.9, 2.3), Segment(5.9, 6.8)]               # ends right after the last word

@@ -7,6 +7,9 @@ from .media import run
 from .models import MediaInfo, Segment
 
 
+BROLL_SKIP = 1.0    # seconds cut from the head of every stock cutaway
+
+
 def output_size(info: MediaInfo, vertical: bool, width: int, height: int) -> tuple[int, int]:
     if vertical:
         return width, height
@@ -75,7 +78,9 @@ def build_command(
     for k, (seg, _clip) in enumerate(broll):
         out_fade = max(seg.start, seg.end - .12)
         parts.append(
-            f"[{first_broll + k}:v]trim=duration={seg.duration:.3f},setpts=PTS-STARTPTS+{seg.start:.3f}/TB,"
+            # skip the first second: stock clips often open on black or a fade-in
+            f"[{first_broll + k}:v]trim=start={BROLL_SKIP}:duration={seg.duration:.3f},"
+            f"setpts=PTS-STARTPTS+{seg.start:.3f}/TB,"
             f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={fps}"
             f"{',' + grade if grade else ''},format=yuva420p,"
             f"fade=t=in:st={seg.start:.3f}:d=0.12:alpha=1,fade=t=out:st={out_fade:.3f}:d=0.12:alpha=1[br{k}]")

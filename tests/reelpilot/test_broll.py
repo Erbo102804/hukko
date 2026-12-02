@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import httpx
 from fastapi.testclient import TestClient
 
+from conftest import needs_ffmpeg
 from reelpilot.engine.director import apply_plan, parse_plan
 from reelpilot.engine.models import MediaInfo, Segment, Word
 from reelpilot.engine.pipeline import broll_spans
@@ -21,15 +22,16 @@ def words(n=30, step=.5):
 
 
 def test_director_broll_is_validated_and_tagged():
-    w = words()
+    w = words(60)                                                  # 30 s of speech
     plan = parse_plan({"broll": [
         {"first": 0, "last": 3, "query": "counting cash"},          # inside the first 2 s: dropped
         {"first": 6, "last": 10, "query": "busy cafe!"},           # ok (3.0-5.4 s), punctuation stripped
         {"first": 12, "last": 15, "query": "typing laptop"},       # too close to the previous one
-        {"first": 20, "last": 24, "query": "city night"},          # ok
-        {"first": 26, "last": 26, "query": "short"},               # under a second
+        {"first": 32, "last": 36, "query": "city night"},          # ok (16.0-18.4 s)
+        {"first": 40, "last": 40, "query": "short"},               # under a second
+        {"first": 54, "last": 59, "query": "thumbs up"},           # over the final line: dropped
     ], "punch": []}, w)
-    assert plan.broll == [(6, 10, "busy cafe"), (20, 24, "city night")]
+    assert plan.broll == [(6, 10, "busy cafe"), (32, 36, "city night")]
     tagged, _ = apply_plan(w, plan)
     assert tagged[6].broll == "busy cafe" and tagged[10].broll == "busy cafe" and tagged[11].broll == ""
 
@@ -45,7 +47,7 @@ def test_render_overlays_cutaways_under_captions(tmp_path):
     cmd = build_command(Path("in.mp4"), Path("out.mp4"), [Segment(0, 10)], MediaInfo(10, 1080, 1920, True),
                         (1080, 1920), True, captions=tmp_path / "cap.txt", broll=[(Segment(3, 5), clip)])
     graph = cmd[cmd.index("-filter_complex") + 1]
-    assert "[2:v]trim=duration=2.000,setpts=PTS-STARTPTS+3.000/TB" in graph
+    assert "[2:v]trim=start=1.0:duration=2.000,setpts=PTS-STARTPTS+3.000/TB" in graph   # head of stock skipped
     assert "[base][br0]overlay" in graph and "between(t,3.000,5.000)" in graph
     assert "[cut0][cap]overlay" in graph
     assert cmd[cmd.index(str(clip)) - 1] == "-i" and "-stream_loop" in cmd
@@ -156,3 +158,32 @@ def test_relevance_drops_clips_that_only_share_one_word():
     assert relevance("house entrance hallway", sparrow["tags"]) < .5
     assert relevant([sparrow, hall], "house entrance hallway") == [hall]
     assert relevance("counting money", ["money", "count", "cash"]) == 1.0
+
+
+def test_junk_stock_is_never_used():
+    from reelpilot.web.stock import relevant
+    plate = {"id": 1, "tags": ["phone", "green screen", "hand"], "url": "https://x/phone-green-screen"}
+    real = {"id": 2, "tags": ["phone", "hand", "scrolling"], "url": "https://x/phone-scrolling"}
+    assert relevant([plate, real], "phone hand") == [real]
+
+
+def test_at_most_two_cutaways_and_none_at_the_end():
+    from reelpilot.engine.director import BROLL_MAX
+    w = words(200)                                                 # 100 s of speech
+    plan = parse_plan({"broll": [{"first": f, "last": f + 4, "query": "busy cafe"} for f in range(10, 190, 30)],
+                       "punch": []}, w)
+    assert len(plan.broll) == BROLL_MAX
+
+
+@needs_ffmpeg
+def test_green_screen_plates_are_detected_by_picture(tmp_path):
+    import subprocess
+
+    from reelpilot.web.stock import CHROMA_LIMIT, chroma_share
+    plate, scene = tmp_path / "plate.mp4", tmp_path / "scene.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0xd04040:s=320x180:d=4",
+                    "-vf", "drawbox=x=120:y=30:w=60:h=120:color=0x00ff00:t=fill", str(plate)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x4caf50:s=320x180:d=4",   # grass
+                    "-vf", "drawbox=x=0:y=0:w=320:h=70:color=0x87ceeb:t=fill", str(scene)], check=True)  # sky
+    assert chroma_share(plate) > CHROMA_LIMIT
+    assert chroma_share(scene) < CHROMA_LIMIT

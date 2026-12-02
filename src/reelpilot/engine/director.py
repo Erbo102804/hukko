@@ -18,6 +18,8 @@ from typing import Protocol
 from .models import Segment, Word
 
 MODEL = "claude-opus-5-5"
+# cutaways: at most this many per reel, this far apart (s), and none over the final line (last s)
+BROLL_MAX, BROLL_GAP, BROLL_CLEAR_END = 2, 10.0, 3.0
 
 
 @dataclass(frozen=True)
@@ -203,10 +205,11 @@ idea (💰 money, ⏰ time, 🔥 hit, ⚠️ mistake). None on sad, serious or s
 on a word that is already a punch, never two close together.
 
 BROLL — cutaways: stock footage that covers the speaker for a moment while the voice goes on,
-like a top editor illustrating what is said. Pick 2-4 moments where a concrete, filmable thing
+like a top editor illustrating what is said. Pick the 1-2 moments where a concrete, filmable thing
 is named (money counted, a phone with messages, a cafe, a city at night, a gym, typing on a
-laptop). Each covers 1.5-3 seconds of speech ({first,last} words), never the first 2 seconds
-(the face sells the hook), never a punch word, at least 4 seconds apart. `query` is 2-4 plain
+laptop). At most 2 per reel, at least 10 seconds apart. Each covers 1.5-3 seconds of speech
+({first,last} words), never the first 2 seconds (the face sells the hook), never the final line
+or call to action (the speaker closes on camera), never a punch word. `query` is 2-4 plain
 English words a stock site tags footage with ("counting money", "typing laptop", "stairs house"):
 common nouns first, every word visible in the shot, no names, brands or text. Abstract talk with nothing to show -> fewer or none. If suggested shots are
 given, prefer them when the speech matches.
@@ -305,6 +308,8 @@ def parse_plan(data: dict, words: list[Word], style=None) -> EditPlan:
                 emoji[i] = sym
                 last_t = words[i].start
     broll, last_end = [], -99.0
+    kept = [i for i in range(len(words)) if keep(i)]
+    finale = words[kept[-1]].end - BROLL_CLEAR_END if kept else 0.0   # the last line is said on camera
     for b in sorted(data.get("broll", []), key=lambda b: b.get("first", 0) if isinstance(b, dict) else 0):
         first, last = b.get("first"), b.get("last")
         query = re.sub(r"[^\w \-]", "", str(b.get("query", ""))).strip()[:60]
@@ -312,11 +317,11 @@ def parse_plan(data: dict, words: list[Word], style=None) -> EditPlan:
             continue
         span = range(first, last + 1)
         start, end = words[first].start, words[last].end
-        if (start >= 2.0 and 1.0 <= end - start <= 4.0 and start - last_end >= 4.0
+        if (start >= 2.0 and 1.0 <= end - start <= 4.0 and start - last_end >= BROLL_GAP and end <= finale
                 and not taken & set(span) and not set(span) & set(punch)):
             broll.append((first, last, query))
             last_end = end
-        if len(broll) == 4:
+        if len(broll) == BROLL_MAX:
             break
     return EditPlan(retakes=retakes, emphasis=emphasis, punch=punch, emoji=emoji, broll=broll,
                     graphics=parse_graphics(data.get("graphics", []), words, keep, style),

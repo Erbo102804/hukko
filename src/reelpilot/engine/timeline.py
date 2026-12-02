@@ -171,6 +171,25 @@ def join_split_numbers(words: list[Word], max_gap: float = .25) -> list[Word]:
     return out
 
 
+def trim_to_speech(body: list[Segment], words: list[Word], lead: float = .12, tail: float = .3,
+                   min_keep: float = .25) -> list[Segment]:
+    """Every kept piece starts just before its first word and ends just after its last one.
+
+    Silence detection keeps whatever is not quiet: the rustle of reaching for the phone at the end
+    of a take, stepping back after pressing record, a cut retake's leftovers. A piece with no
+    kept word at all is dropped; the reel never runs on after the last word."""
+    out: list[Segment] = []
+    for seg in body:
+        inside = [w for w in words if w.start < seg.end and seg.start < w.end]
+        if not inside:
+            continue
+        start = max(seg.start, inside[0].start - lead)
+        end = min(seg.end, inside[-1].end + tail)
+        if end - start >= min_keep:
+            out.append(Segment(round(start, 3), round(end, 3)))
+    return out
+
+
 def ends_sentence(text: str) -> bool:
     return text.rstrip('»”"\')]').endswith((".", "!", "?", "…"))
 
