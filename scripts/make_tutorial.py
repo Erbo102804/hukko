@@ -27,6 +27,7 @@ W, H = 1080, 1920
 FONT = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 TEXT = "/System/Library/Fonts/HelveticaNeue.ttc"
 ACCENT, VIOLET = (216, 255, 62), (169, 152, 255)
+LOGO = ROOT / "src/reelpilot/web/static/brand/hukko-logo-120.png"
 
 def shot(file, box, label, title, line, focus=None):
     """`focus` = a rectangle on the screenshot to ring in the accent colour (the button to press)."""
@@ -47,7 +48,7 @@ TUTORIALS = {
     # screenshots s1..s7: landing, styles, upload, finished reel, publish, profile, ideas
     "how-it-works": [
         shot("s1.jpg", (110, 190, 690, 625), "", "Монтаж без монтажёра",
-             "Привет! Это РилПайлот. Он сам монтирует ваши видео. Покажу, как пользоваться, меньше чем за минуту."),
+             "Привет! Это Хукко. Он сам монтирует ваши видео. Покажу, как пользоваться, меньше чем за минуту."),
         shot("s2.jpg", (250, 80, 930, 545), "Шаг 1", "Выберите стиль",
              "Шаг первый. Выберите стиль монтажа: листайте живые примеры и нажмите на тот, что нравится."),
         shot("s3.jpg", (420, 300, 1050, 530), "Шаг 2", "Загрузите видео",
@@ -115,7 +116,7 @@ TUTORIALS = {
     # screenshots: connect.jpg (publish block with "Подключить" buttons), connected.jpg (YouTube connected)
     "connect-socials": [
         card("Публикация одной кнопкой", ["YouTube Shorts", "Instagram Reels", "TikTok"], "", "Подключите соцсети",
-             "Покажу, как подключить Ютуб, Инстаграм и ТикТок, чтобы публиковать ролики прямо из РилПайлот.",
+             "Покажу, как подключить Ютуб, Инстаграм и ТикТок, чтобы публиковать ролики прямо из Хукко.",
              kind="steps"),
         shot("connect.jpg", (440, 370, 1000, 690), "Шаг 1", "Откройте ролик",
              "Откройте готовый ролик в разделе «Мои ролики». Внизу карточки есть блок «Куда публикуем?» с кнопками «Подключить»."),
@@ -153,16 +154,20 @@ def font(path: str, size: int, index: int = 0):
     return ImageFont.truetype(path, size, index=index)
 
 
+def header(img: Image.Image) -> None:
+    """Brand row at the top: the Hukko logo and the name."""
+    logo = Image.open(LOGO).convert("RGBA").resize((64, 64), Image.LANCZOS)
+    img.paste(logo, (70, 88), logo)
+    ImageDraw.Draw(img).text((150, 92), "Hukko", font=font(FONT, 46), fill="white")
+
+
 def frame(folder: Path, scene: dict) -> Image.Image:
     bg = Image.new("RGB", (W, H), (11, 10, 16))
     glow = Image.new("RGB", (W, H), (0, 0, 0))
     ImageDraw.Draw(glow).ellipse((-200, 900, W + 200, 2300), fill=(70, 40, 140))
     bg = Image.blend(bg, glow.filter(ImageFilter.GaussianBlur(220)), 0.55)
+    header(bg)
     d = ImageDraw.Draw(bg)
-    d.rounded_rectangle((70, 90, 130, 150), 14, fill=ACCENT)
-    d.polygon([(92, 105), (92, 135), (118, 120)], fill=(17, 17, 17))
-    d.text((150, 92), "Reel", font=font(FONT, 46), fill="white")
-    d.text((150 + d.textlength("Reel", font=font(FONT, 46)), 92), "Pilot", font=font(FONT, 46), fill=ACCENT)
     y = 250
     if scene["label"]:
         d.text((70, y), scene["label"].upper(), font=font(TEXT, 40, 1), fill=VIOLET)

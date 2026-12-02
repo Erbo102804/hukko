@@ -73,6 +73,7 @@
     if (!wrap.hidden) v.play().catch(() => {}); else v.pause();
   });
 
+  const TUTORIAL_V = "20261202";   // bump when the tutorial videos are re-rendered (busts the CDN cache)
   // video tutorials open in a dialog: rpShowVideo("connect-socials") plays /static/tutorial/connect-socials.mp4
   const dialog = document.createElement("dialog");
   dialog.className = "video-dialog";
@@ -81,8 +82,8 @@
   const player = dialog.querySelector("video");
   window.rpShowVideo = (name) => {
     if (!/^[a-z-]+$/.test(name)) return;
-    player.src = `/static/tutorial/${name}.mp4`;
-    player.poster = `/static/tutorial/${name}.webp`;
+    player.src = `/static/tutorial/${name}.mp4?v=${TUTORIAL_V}`;
+    player.poster = `/static/tutorial/${name}.webp?v=${TUTORIAL_V}`;
     dialog.showModal();
     player.play().catch(() => {});
   };
