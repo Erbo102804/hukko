@@ -159,7 +159,7 @@ def edit_video(
         body = tl.cut_spans(body, spans, options.min_keep)
         # no wordless heads and tails: no fumbling with the phone at the joins or after the last word
         body = tl.trim_to_speech(body, words, lead=max(.1, options.padding), tail=max(.25, options.padding + .15),
-                                 min_keep=options.min_keep)
+                                 min_keep=options.min_keep, silences=silences if info.has_audio else [])
     if not body:
         body = [Segment(0.0, info.duration)]
         warnings.append("Не нашёл речь: оставил видео целиком")
@@ -253,6 +253,7 @@ def edit_video(
             jumps = sorted(jumps + filler, key=lambda s: s.start)
         else:
             shots = sorted(shots + filler, key=lambda s: s.start)
+        punches, shots, jumps = tl.bridge_zooms([punches, shots, jumps])   # no zoom pumping
         log("Рендерю ролик…")
         fix = auto_correct(source, info)          # balance the shot first, then the style's look
         grade = ",".join(x for x in (fix, style.grade) if x)

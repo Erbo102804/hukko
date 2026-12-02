@@ -172,7 +172,7 @@ def join_split_numbers(words: list[Word], max_gap: float = .25) -> list[Word]:
 
 
 def trim_to_speech(body: list[Segment], words: list[Word], lead: float = .12, tail: float = .3,
-                   min_keep: float = .25) -> list[Segment]:
+                   min_keep: float = .25, silences: list[Segment] = ()) -> list[Segment]:
     """Every kept piece starts just before its first word and ends just after its last one.
 
     Silence detection keeps whatever is not quiet: the rustle of reaching for the phone at the end
@@ -185,8 +185,29 @@ def trim_to_speech(body: list[Segment], words: list[Word], lead: float = .12, ta
             continue
         start = max(seg.start, inside[0].start - lead)
         end = min(seg.end, inside[-1].end + tail)
+        for q in silences:   # air reaching into a long pause shows the take being set up or stopped
+            if q.start <= start < q.end:
+                start = max(start, min(inside[0].start, q.end - .04))
+            if q.start < end <= q.end:
+                end = min(end, max(inside[-1].end, q.start + .08))
         if end - start >= min_keep:
             out.append(Segment(round(start, 3), round(end, 3)))
+    return out
+
+
+def bridge_zooms(groups: list[list[Segment]], gap: float = 1.0) -> list[list[Segment]]:
+    """No zoom-in, zoom-out, zoom-in within a second: a push-in that ends shortly before the next
+    one (of any kind: punch, close-up, jump-cut framing) holds until it, like an editor would."""
+    starts = sorted(s.start for g in groups for s in g)
+    out = []
+    for g in groups:
+        bridged = []
+        for s in g:
+            nxt = next((t for t in starts if t > s.end - 1e-6 and t > s.start), None)
+            if nxt is not None and 0 <= nxt - s.end < gap:
+                s = Segment(s.start, round(nxt, 3))
+            bridged.append(s)
+        out.append(bridged)
     return out
 
 

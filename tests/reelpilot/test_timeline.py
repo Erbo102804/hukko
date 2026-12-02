@@ -91,3 +91,20 @@ def test_trim_to_speech_drops_wordless_heads_tails_and_pieces():
     body = [Segment(0.0, 3.0), Segment(3.2, 4.5), Segment(5.5, 9.0)]   # middle piece: just rustle
     out = tl.trim_to_speech(body, words, lead=.1, tail=.3)
     assert out == [Segment(0.9, 2.3), Segment(5.9, 6.8)]               # ends right after the last word
+
+
+def test_bridge_zooms_holds_a_push_in_through_a_short_gap():
+    punches = [Segment(1.0, 2.0)]
+    shots = [Segment(4.0, 5.0)]
+    jumps = [Segment(2.6, 3.5), Segment(8.0, 9.0)]
+    p, s, j = tl.bridge_zooms([punches, shots, jumps], gap=1.0)
+    assert p == [Segment(1.0, 2.6)]                 # 0.6 s of wide shot before the jump: held
+    assert j == [Segment(2.6, 4.0), Segment(8.0, 9.0)]
+    assert s == [Segment(4.0, 5.0)]                 # 3 s until the next push-in: let it breathe
+
+
+def test_trim_air_does_not_reach_into_long_pauses():
+    words = [Word(2.0, 2.4, "ошибка"), Word(5.0, 5.5, "дальше")]
+    pauses = [Segment(0.5, 1.98), Segment(5.52, 7.0)]
+    out = tl.trim_to_speech([Segment(0.0, 8.0)], words, lead=.12, tail=.3, silences=pauses)
+    assert out == [Segment(1.94, 5.6)]
