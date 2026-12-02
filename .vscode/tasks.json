@@ -11,7 +11,8 @@
     {
       "label": "Сервер hukko.app",
       "type": "shell",
-      "command": "${workspaceFolder}/src/reelpilot/.venv/bin/python -m reelpilot.web",
+      "command": "${workspaceFolder}/src/reelpilot/.venv/bin/python",
+      "args": ["-m", "reelpilot.web"],
       "options": {
         "cwd": "${workspaceFolder}/src",
         "env": {
