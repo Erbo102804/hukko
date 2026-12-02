@@ -416,7 +416,9 @@ def create_app(settings: Settings, transcriber: Transcriber,
     @app.get("/api/styles")
     def styles():
         def asset(key: str, ext: str) -> str | None:   # a style may ship before its preview reel
-            return f"/static/styles/{key}.{ext}" if (STATIC / "styles" / f"{key}.{ext}").is_file() else None
+            path = STATIC / "styles" / f"{key}.{ext}"
+            # the file's mtime in the URL: a re-rendered preview gets a new address, so the CDN can't serve a stale copy
+            return f"/static/styles/{key}.{ext}?v={int(path.stat().st_mtime)}" if path.is_file() else None
         out = [{"id": key, "name": st.name, "tagline": st.tagline,
                 "video": asset(key, "mp4"), "poster": asset(key, "webp")}
                for key, st in STYLES.items()]

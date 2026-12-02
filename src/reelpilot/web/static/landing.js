@@ -18,6 +18,7 @@
     ["hormozi", "Хормози"], ["pulse", "Пульс"], ["neon", "Неон"], ["blogger", "Блогер"], ["sales", "Продажи"],
     ["classic", "Классика"], ["story", "Рассказ"], ["expert", "Эксперт"], ["podcast", "Подкаст"], ["minimal", "Минимал"],
   ];
+  const V = "20261202";                         // bump when the preview reels are re-rendered (busts the CDN cache)
   const K = .86;                                 // cards a bit smaller than the reference so the CTA stays on screen
   const PITCH = 196 * K, SPEED = 50;             // frame units, units per second
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -36,8 +37,8 @@
       const [key, name] = STYLES[i % STYLES.length];
       const el = document.createElement("div");
       el.className = "rm-card";
-      el.innerHTML = `<img src="/static/styles/${key}.webp" alt="" decoding="async">
-        ${still ? "" : `<video src="/static/styles/${key}.mp4" muted loop playsinline autoplay preload="auto"></video>`}
+      el.innerHTML = `<img src="/static/styles/${key}.webp?v=${V}" alt="" decoding="async">
+        ${still ? "" : `<video src="/static/styles/${key}.mp4?v=${V}" muted loop playsinline autoplay preload="auto"></video>`}
         <span class="tag">${name}</span>`;
       const v = el.querySelector("video");
       if (v) v.addEventListener("loadeddata", () => v.classList.add("ready"), { once: true });

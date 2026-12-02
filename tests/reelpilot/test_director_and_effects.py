@@ -126,7 +126,7 @@ def test_styles_api(tmp_path):
         if s["video"] is None:
             seen_placeholder = True
         else:
-            assert not seen_placeholder and s["video"].endswith(f"/{s['id']}.mp4")
+            assert not seen_placeholder and f"/{s['id']}.mp4?v=" in s["video"]
 
 
 def test_transcript_marks_pauses_for_retake_detection():
