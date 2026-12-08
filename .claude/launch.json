@@ -11,6 +11,15 @@
       "port": 8000
     },
     {
+      "name": "hukko-prod",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd src && PUBLIC_URL=https://hukko.app REELPILOT_DATA=\"$HOME/.reelpilot\" reelpilot/.venv/bin/python -m reelpilot.web"
+      ],
+      "port": 8000
+    },
+    {
       "name": "hukko-preview",
       "runtimeExecutable": "/bin/sh",
       "runtimeArgs": [

@@ -54,18 +54,19 @@ def build_command(
         f"{concat_in}concat=n={len(segments)}:v=1:a={1 if audio else 0}[vc]" + ("[ac]" if audio else "")
     )
 
-    if vertical:  # center-crop to 9:16, then scale
-        frame = (f"crop='min(iw,ih*9/16)':'min(ih,iw*16/9)':"
-                 f"x='clip(iw*{center:.5f}-ow/2,0,iw-ow)',scale={w}:{h},setsar=1,fps={fps}")
-    else:
-        frame = f"scale={w}:{h},setsar=1,fps={fps}"
-    if grade:
-        frame += f",{grade}"
     zoom_expr = camera_zoom(close_shots or [], zoom, punches or [], punch_zoom, jumps=jumps or [],
                             jump_zoom=jump_zoom, shaking=bool(shake))
+    sw, sh = w, h
+    if vertical:  # center-crop to 9:16, then scale
+        frame = (f"crop='min(iw,ih*9/16)':'min(ih,iw*16/9)':"
+                 f"x='clip(iw*{center:.5f}-ow/2,0,iw-ow)',scale={sw}:{sh}:flags=lanczos,setsar=1,fps={fps}")
+    else:
+        frame = f"scale={sw}:{sh}:flags=lanczos,setsar=1,fps={fps}"
+    if grade:
+        frame += f",{grade}"
     if zoom_expr:
         # Keep the overlay in screen coordinates: only the footage changes size.
-        jx, jy = shake_offsets(shake or [], h)
+        jx, jy = shake_offsets(shake or [], sh)
         frame += (f",zoompan=z='{zoom_expr}':x='iw/2-iw/zoom/2{jx}':"
                   f"y='ih/2-ih/zoom/2{jy}':d=1:s={w}x{h}:fps={fps}")
     parts.append(f"[vc]{frame}[base]")
@@ -127,14 +128,18 @@ def build_command(
     if audio:
         cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     cmd += [
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        # crf 18 + high profile: platforms re-encode every upload, so give them a clean master
+        "-c:v", "libx264", "-preset", "faster", "-crf", "18", "-profile:v", "high",
         "-movflags", "+faststart", str(output),
     ]
     return cmd
 
 
-# Voice like a studio mic: rumble off, steady noise down, levels evened, a little presence.
-VOICE = ("highpass=f=70,afftdn=nf=-25,"
+# Voice like a studio mic: rumble and hiss off, room noise tracked and removed, a gate drops what
+# is left between phrases (-34 dB); levels evened, a little presence.
+# (anlmdn would clean more but crashes ffmpeg 9 inside this graph.)
+VOICE = ("highpass=f=90,lowpass=f=12000,afftdn=nr=20:nf=-40:tn=1,"
+         "agate=threshold=0.02:ratio=4:range=0.02:attack=8:release=250,"
          "acompressor=threshold=-20dB:ratio=3:attack=5:release=120:makeup=2,"
          "equalizer=f=3500:t=q:w=1.2:g=2,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
 MUSIC_LEVEL = 0.2   # bed under the voice; ducked further while someone speaks

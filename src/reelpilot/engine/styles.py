@@ -21,8 +21,9 @@ GRADE_CLEAN = "eq=contrast=1.04:brightness=0.01:saturation=1.05"
 GRADE_NIGHT = "eq=contrast=1.12:saturation=1.25:brightness=-0.02,vignette=PI/4"
 GRADE_GOLDEN = "colortemperature=temperature=5000,eq=contrast=1.07:saturation=1.16,vignette=PI/6"
 # teal shadows, orange highlights: the blockbuster look
-GRADE_TEAL_ORANGE = ("colorbalance=rs=-.05:bs=.06:rh=.06:bh=-.05,curves=preset=medium_contrast,"
-                     "eq=saturation=0.92,vignette=PI/5")
+# kept bright: lifted mids instead of a contrast curve that sank faces into shadow
+GRADE_TEAL_ORANGE = ("colorbalance=rs=-.04:bs=.04:rh=.05:bh=-.04,"
+                     "eq=gamma=1.12:brightness=0.03:contrast=1.04:saturation=0.95,vignette=PI/7")
 INK: RGBA = (20, 20, 22, 255)
 
 

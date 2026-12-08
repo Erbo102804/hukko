@@ -17,7 +17,7 @@
         "cwd": "${workspaceFolder}/src",
         "env": {
           "PUBLIC_URL": "https://hukko.app",
-          "OPERATOR_NAME": "ИП Жаркынбаев",
+          "OPERATOR_NAME": "Hukko",
           "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
           "HOST": "127.0.0.1",
           "PORT": "8000",

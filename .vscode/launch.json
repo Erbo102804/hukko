@@ -10,7 +10,7 @@
       "python": "${workspaceFolder}/src/reelpilot/.venv/bin/python",
       "env": {
         "PUBLIC_URL": "https://hukko.app",
-        "OPERATOR_NAME": "ИП Жаркынбаев",
+        "OPERATOR_NAME": "Hukko",
         "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
         "PADDLE_PRICE_CREATOR": "pri_01m891jxjrav949hhqbnk596cc",
         "PADDLE_PRICE_PRO": "pri_01m891kczaps95ztycht4ctqjs",
