@@ -10,7 +10,8 @@ let pollTimer = null;
 async function api(path, opts = {}) {
   const res = await fetch(path, { credentials: "same-origin", ...opts });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.detail || "Ошибка сервера"), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.detail || "Ошибка сервера"),
+    { status: res.status, need2fa: res.headers.get("X-Need-2FA") === "1" });
   return data;
 }
 
@@ -59,6 +60,10 @@ document.querySelectorAll(".tabs button").forEach((b) =>
     document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
     $("authBtn").textContent = mode === "signup" ? "Создать аккаунт" : "Войти";
     $("password").autocomplete = mode === "signup" ? "new-password" : "current-password";
+    $("birth-row").hidden = mode !== "signup";
+    $("birth").required = mode === "signup";
+    $("code-row").hidden = true;
+    $("code").value = "";
     $("authErr").textContent = "";
   })
 );
@@ -71,13 +76,17 @@ $("authForm").addEventListener("submit", async (ev) => {
     const me = await api(`/api/${mode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: $("email").value, password: $("password").value }),
+      body: JSON.stringify({ email: $("email").value, password: $("password").value,
+        ...(mode === "signup" ? { birth_date: $("birth").value } : { code: $("code").value.trim() || null }) }),
     });
+    $("code-row").hidden = true;
+    $("code").value = "";
     showMe(me);
     await loadAccounts();
     loadJobs();
   } catch (e) {
     $("authErr").textContent = e.message;
+    if (e.need2fa) { $("code-row").hidden = false; $("code").focus(); }
   } finally {
     $("authBtn").disabled = false;
   }

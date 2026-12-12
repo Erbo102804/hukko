@@ -18,7 +18,7 @@
         "env": {
           "PUBLIC_URL": "https://hukko.app",
           "OPERATOR_NAME": "Hukko",
-          "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
+          "REELPILOT_DATA": "${env:HOME}/.reelpilot",
           "HOST": "127.0.0.1",
           "PORT": "8000",
           "PADDLE_PRICE_CREATOR": "pri_01m891jxjrav949hhqbnk596cc",

@@ -7,9 +7,11 @@ import hmac
 import re
 import secrets
 import time
+from datetime import date
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 SESSION_DAYS = 30
+MIN_AGE = 18
 
 
 def normalize_email(email: str) -> str:
@@ -23,6 +25,21 @@ def check_password(password: str) -> str:
     if not isinstance(password, str) or not 8 <= len(password) <= 200:
         raise ValueError("Пароль должен быть от 8 до 200 символов")
     return password
+
+
+def check_birth_date(value: str | None, today: date | None = None) -> str:
+    """ISO date of birth of someone at least MIN_AGE years old."""
+    try:
+        born = date.fromisoformat((value or "").strip())
+    except ValueError:
+        raise ValueError("Укажите дату рождения") from None
+    today = today or date.today()
+    if born > today or born.year < today.year - 120:
+        raise ValueError("Проверьте дату рождения")
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < MIN_AGE:
+        raise ValueError(f"Hukko доступен только с {MIN_AGE} лет")
+    return born.isoformat()
 
 
 def hash_password(password: str) -> str:

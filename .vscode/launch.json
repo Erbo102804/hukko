@@ -11,7 +11,7 @@
       "env": {
         "PUBLIC_URL": "https://hukko.app",
         "OPERATOR_NAME": "Hukko",
-        "REELPILOT_DATA": "${env:HOME}/.reelpilot-dev",
+        "REELPILOT_DATA": "${env:HOME}/.reelpilot",
         "PADDLE_PRICE_CREATOR": "pri_01m891jxjrav949hhqbnk596cc",
         "PADDLE_PRICE_PRO": "pri_01m891kczaps95ztycht4ctqjs",
         "PADDLE_PRICE_CREATOR_YEAR": "pri_01m894yqpvkma0fde0r549rywv",

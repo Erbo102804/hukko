@@ -45,7 +45,7 @@ def test_upload_several_files_makes_one_reel(tmp_path):
 
     app = create_app(Settings(data_dir=tmp_path / "data", secret_key="k" * 32), transcriber, start_worker=False)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     r = c.post("/api/videos", files=[("files", ("take1.mp4", a, "video/mp4")), ("files", ("take2.mp4", b, "video/mp4"))])
     assert r.status_code == 201, r.text
     job = r.json()
@@ -62,7 +62,7 @@ def test_upload_several_files_makes_one_reel(tmp_path):
 def test_upload_limits(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), start_worker=False)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     eleven = [("files", (f"{i}.mp4", b"x", "video/mp4")) for i in range(11)]
     assert c.post("/api/videos", files=eleven).status_code == 400
     mixed = [("files", ("a.mp4", b"x", "video/mp4")), ("files", ("notes.txt", b"x", "text/plain"))]

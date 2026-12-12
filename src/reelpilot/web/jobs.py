@@ -15,6 +15,7 @@ from reelpilot.engine.pipeline import edit_video
 from reelpilot.engine.transcribe import Transcriber
 
 from .db import Database
+from .moderation import REFUSAL
 
 log = logging.getLogger("reelpilot.jobs")
 
@@ -51,9 +52,10 @@ class Worker(QueueWorker):
 
     def __init__(self, db: Database, transcriber: Transcriber,
                  hook_picker: HookPicker | None = None, director: Director | None = None,
-                 stock=None, reviewer=None) -> None:
+                 stock=None, reviewer=None, moderator=None) -> None:
         super().__init__()
         self.reviewer = reviewer  # web.review.ClaudeReviewer or None
+        self.moderator = moderator  # web.moderation.ClaudeModerator or None
         self.db = db
         self.transcriber = transcriber
         self.hook_picker = hook_picker
@@ -63,13 +65,34 @@ class Worker(QueueWorker):
     def pending(self) -> list[str]:
         return [j["id"] for j in self.db.jobs_with_status("queued", "processing")]
 
+    def allowed(self, job: dict, parts: list[Path]) -> bool:
+        """Refuse 18+ uploads before editing; their source files are erased."""
+        sources = parts or [Path(job["input_path"])]
+        if self.moderator is None or not all(p.exists() for p in sources):
+            return True
+        self.db.update_job(job["id"], stage="Проверяю видео…")
+        try:
+            reason = self.moderator(sources)
+        except Exception:  # the check must not take the service down; log and let it through
+            log.warning("moderation of job %s failed", job["id"], exc_info=True)
+            return True
+        if reason is None:
+            return True
+        for p in sources:
+            p.unlink(missing_ok=True)
+        self.db.update_job(job["id"], status="failed", stage=None, error=REFUSAL)
+        self.db.log_event(job["user_id"], "upload_refused_adult", {"job": job["id"], "reason": reason})
+        return False
+
     def process(self, job_id: str) -> None:
         job = self.db.job(job_id)
         if job is None or job["status"] == "done":
             return
         self.db.update_job(job_id, status="processing", stage="Начинаю…", error=None)
+        parts = [Path(p) for p in json.loads(job.get("parts") or "[]")]
+        if not self.allowed(job, parts):
+            return
         try:
-            parts = [Path(p) for p in json.loads(job.get("parts") or "[]")]
             if parts and not Path(job["input_path"]).exists():
                 join_clips(parts, Path(job["input_path"]), log=lambda m: self.db.update_job(job_id, stage=m))
             broll = json.loads(job.get("broll") or "{}")

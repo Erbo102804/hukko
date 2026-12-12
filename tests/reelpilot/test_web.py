@@ -35,7 +35,7 @@ def app(tmp_path):
 
 def client_for(app, email="a@example.com"):
     c = TestClient(app)
-    r = c.post("/api/signup", json={"email": email, "password": "secret123"})
+    r = c.post("/api/signup", json={"email": email, "password": "secret123", "birth_date": "1990-01-01"})
     assert r.status_code == 200, r.text
     return c
 
@@ -55,16 +55,16 @@ def test_signup_login_logout_flow(app):
     c = client_for(app)
     me = c.get("/api/me").json()
     assert me["plan"] == "free" and me["left"] == 3
-    assert c.post("/api/signup", json={"email": "A@example.com", "password": "secret123"}).status_code == 409
+    assert c.post("/api/signup", json={"email": "A@example.com", "password": "secret123", "birth_date": "1990-01-01"}).status_code == 409
     c.post("/api/logout")
     assert c.get("/api/me").status_code == 401
     assert c.post("/api/login", json={"email": "a@example.com", "password": "wrong-pass"}).status_code == 401
-    assert c.post("/api/login", json={"email": "a@example.com", "password": "secret123"}).status_code == 200
+    assert c.post("/api/login", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"}).status_code == 200
 
 
 def test_signup_validates_input(app):
     c = TestClient(app)
-    assert c.post("/api/signup", json={"email": "nope", "password": "secret123"}).status_code == 400
+    assert c.post("/api/signup", json={"email": "nope", "password": "secret123", "birth_date": "1990-01-01"}).status_code == 400
     assert c.post("/api/signup", json={"email": "b@example.com", "password": "short"}).status_code == 400
 
 

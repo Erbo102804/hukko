@@ -105,7 +105,7 @@ def make_app(tmp_path, **kw):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, auditor=fake, **kw)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     return app, c, fake
 
 

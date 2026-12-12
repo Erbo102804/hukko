@@ -90,6 +90,11 @@ MIGRATIONS = [
     ("posts", "options", "TEXT NOT NULL DEFAULT '{}'"),
     ("jobs", "parts", "TEXT NOT NULL DEFAULT '[]'"),
     ("jobs", "broll", "TEXT NOT NULL DEFAULT '{}'"),
+    ("users", "birth_date", "TEXT"),                       # ISO date; sign-up requires 18+
+    ("users", "totp_secret", "TEXT"),                      # encrypted (TokenBox)
+    ("users", "totp_on", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "totp_last", "INTEGER NOT NULL DEFAULT 0"),  # last TOTP step used, against replay
+    ("users", "backup_codes", "TEXT NOT NULL DEFAULT '[]'"),  # sha256 of unused backup codes
     ("jobs", "deleted", "INTEGER NOT NULL DEFAULT 0"),   # hidden + files erased, still counts toward the plan   # {"on": bool, "hints": [stock queries]}   # several uploaded clips, joined before editing
 ]
 
@@ -121,10 +126,10 @@ class Database:
             return self._conn.execute(sql, args).lastrowid
 
     # --- users ---
-    def create_user(self, email: str, pw_hash: str) -> int:
+    def create_user(self, email: str, pw_hash: str, birth_date: str | None = None) -> int:
         return self.execute(
-            "INSERT INTO users (email, pw_hash, created_at) VALUES (?, ?, ?)",
-            (email, pw_hash, time.time()),
+            "INSERT INTO users (email, pw_hash, birth_date, created_at) VALUES (?, ?, ?, ?)",
+            (email, pw_hash, birth_date, time.time()),
         )
 
     def user_by_email(self, email: str):

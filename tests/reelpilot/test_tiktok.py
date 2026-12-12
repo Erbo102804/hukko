@@ -49,7 +49,7 @@ def test_tiktok_direct_post(tmp_path, monkeypatch):
 
     monkeypatch.setattr(httpx, "post", fake_post)
     assert client.post("/api/signup", json={"email": "author@example.com",
-                                            "password": "test-password"}).status_code == 200
+                                            "password": "test-password", "birth_date": "1990-01-01"}).status_code == 200
     redirect = client.get("/oauth/tiktok/start", follow_redirects=False)
     params = parse_qs(urlsplit(redirect.headers["location"]).query)
     assert params["scope"] == ["video.publish"]

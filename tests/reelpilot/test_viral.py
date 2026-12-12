@@ -112,7 +112,7 @@ def test_api_endpoints(tmp_path):
                      start_worker=False, viral=yt)
     c = TestClient(app)
     assert c.get("/api/viral").status_code == 401
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     opts = c.get("/api/viral/options").json()
     assert opts["available"] and not opts["ai"] and opts["niches"][0]["id"] == "business"
     data = c.get("/api/viral", params={"niche": "business", "region": "KZ"}).json()
@@ -125,6 +125,6 @@ def test_api_without_key(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     assert c.get("/api/viral/options").json()["available"] is False
     assert c.get("/api/viral").status_code == 404

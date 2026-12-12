@@ -34,6 +34,16 @@
       <input id="email" type="email" autocomplete="email" required>
       <label for="password">Пароль</label>
       <input id="password" type="password" autocomplete="new-password" minlength="8" required>
+      <div id="birth-row">
+        <label for="birth">Дата рождения</label>
+        <input id="birth" type="date" autocomplete="bday" required>
+        <p class="muted small">Hukko только для взрослых: регистрация с 18 лет.</p>
+      </div>
+      <div id="code-row" hidden>
+        <label for="code">Код из приложения-аутентификатора</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123456">
+        <p class="muted small">Нет телефона под рукой — введите один из резервных кодов.</p>
+      </div>
       <div class="err" id="authErr" role="alert"></div>
       <button class="btn primary" style="width:100%" id="authBtn">Создать аккаунт</button>
     </form>
@@ -184,9 +194,14 @@
         <div class="socials" id="socials"></div>
       </section>
     </div>
-    <footer class="cabinet-foot"><a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/refund">Возврат</a> · <a href="/data-deletion">Удаление данных</a> · <button class="linklike" id="delete-me" type="button">Удалить аккаунт</button></footer>
+    <footer class="cabinet-foot"><a href="/privacy">Конфиденциальность</a> · <a href="/terms">Условия</a> · <a href="/refund">Возврат</a> · <a href="/data-deletion">Удаление данных</a> · <button class="linklike" id="security-open" type="button">Двухфакторный вход</button> · <button class="linklike" id="delete-me" type="button">Удалить аккаунт</button></footer>
   </main>
 </div>
+<dialog id="security-dialog" aria-labelledby="security-title">
+  <div class="dialog-head"><h2 id="security-title">Двухфакторный вход</h2>
+    <button class="btn ghost" type="button" id="security-close" aria-label="Закрыть">✕</button></div>
+  <div id="security-box"></div>
+</dialog>
 <dialog id="pricing-dialog" aria-labelledby="pricing-title">
   <div class="dialog-head"><h2 id="pricing-title">Выберите тариф</h2>
     <button class="btn ghost" type="button" id="pricing-close" aria-label="Закрыть">✕</button></div>
@@ -202,5 +217,6 @@
 <script src="/static/profile.js"></script>
 <script src="/static/onboarding.js"></script>
 <script src="/static/views.js"></script>
+<script src="/static/security.js"></script>
 </body>
 </html>

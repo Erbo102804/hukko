@@ -79,7 +79,7 @@ def make_app(tmp_path, calls, strategist=True):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, viral=yt, strategist=fake)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     return app, c, fake
 
 
@@ -162,7 +162,7 @@ def test_connected_channel_is_analysed_with_private_analytics(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, viral=yt, strategist=fake, platforms=[platform])
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     db, box = app.state.db, app.state.publisher.box
     uid = db.user_by_email("a@example.com")["id"]
     db.save_account(uid, "youtube", "Ербол", box.seal("at"), box.seal("rt"), 9e12, "UC" + "x" * 22)
@@ -217,7 +217,7 @@ def test_connected_instagram_is_analysed_without_typing(tmp_path, monkeypatch):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, strategist=fake, platforms=[ig])
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     db, box = app.state.db, app.state.publisher.box
     uid = db.user_by_email("a@example.com")["id"]
     db.save_account(uid, "instagram", "@homa", box.seal("at"), None, 9e12, "1784")
@@ -243,7 +243,7 @@ def test_channel_search_by_name(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, viral=yt)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     assert c.get("/api/strategy/channels?q=B").json() == []
     found = c.get("/api/strategy/channels?q=Britain House").json()
     assert found == [{"id": "UC1", "title": "Britain House Files", "handle": "@britainhousefiles",

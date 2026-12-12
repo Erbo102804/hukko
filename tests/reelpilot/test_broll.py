@@ -122,7 +122,7 @@ def test_storyboard_route_adds_previews(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False, storyboarder=lambda idea: json.loads(json.dumps(board)), stock=stock)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     assert c.get("/api/storyboard").json() == {"available": True, "stock": "Pixabay"}
     r = c.post("/api/storyboard", json={"title": "Цена", "beats": ["a", "b"]})
     assert r.status_code == 200
@@ -135,7 +135,7 @@ def test_upload_keeps_broll_choice_and_delete_hides_but_still_counts(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, secret_key="k" * 32), lambda p, l: ([], None), None,
                      start_worker=False)
     c = TestClient(app)
-    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"})
+    c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"})
     job = c.post("/api/videos", files={"file": ("a.mp4", b"x", "video/mp4")},
                  data={"broll": "false", "broll_hints": "busy cafe; counting cash!;;"}).json()
     db = app.state.db

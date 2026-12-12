@@ -30,7 +30,7 @@ from .jobs import Worker
 from .publisher import Publisher
 from .trends import REGIONS, Trends
 from .viral import NICHES, REGIONS as VIRAL_REGIONS, ViralError, YouTubeTrends
-from . import billing_routes, profile_routes, storyboard, strategy_routes, upload_routes
+from . import billing_routes, profile_routes, storyboard, strategy_routes, twofa, upload_routes
 from .tokens import TokenBox
 from .platforms import Platform, Tokens
 
@@ -45,6 +45,8 @@ MAX_PARTS = 10
 class Credentials(BaseModel):
     email: str
     password: str
+    birth_date: str | None = None   # sign-up only
+    code: str | None = None         # sign-in with two-factor on
 
 
 def _hints(raw: str) -> list[str]:
@@ -97,9 +99,9 @@ def create_app(settings: Settings, transcriber: Transcriber,
                hook_picker: HookPicker | None = None, start_worker: bool = True,
                platforms: list[Platform] = (),
                director=None, viral: YouTubeTrends | None = None, coach=None,
-               strategist=None, stock=None, storyboarder=None, auditor=None, reviewer=None) -> FastAPI:
+               strategist=None, stock=None, storyboarder=None, auditor=None, reviewer=None, moderator=None) -> FastAPI:
     db = Database(settings.data_dir / "reelpilot.db")
-    worker = Worker(db, transcriber, hook_picker, director, stock, reviewer)
+    worker = Worker(db, transcriber, hook_picker, director, stock, reviewer, moderator)
     box = TokenBox(settings.secret_key)
     by_key = {p.key: p for p in platforms}
     publisher = Publisher(db, box, by_key, settings.secret_key)
@@ -231,11 +233,12 @@ def create_app(settings: Settings, transcriber: Transcriber,
         try:
             email = auth.normalize_email(creds.email)
             password = auth.check_password(creds.password)
+            born = auth.check_birth_date(creds.birth_date)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         if db.user_by_email(email):
             raise HTTPException(409, "Такой email уже зарегистрирован")
-        uid = db.create_user(email, auth.hash_password(password))
+        uid = db.create_user(email, auth.hash_password(password), born)
         set_session(response, uid)
         return me_view(db.user(uid))
 
@@ -249,6 +252,7 @@ def create_app(settings: Settings, transcriber: Transcriber,
         user = db.user_by_email(email)
         if not user or not auth.verify_password(creds.password, user["pw_hash"]):
             raise HTTPException(401, "Неверный email или пароль")
+        twofa.check_login(db, box, user, creds.code)
         set_session(response, user["id"])
         return me_view(user)
 
@@ -429,6 +433,7 @@ def create_app(settings: Settings, transcriber: Transcriber,
         return [{**vars(p), "year_discount": billing.year_discount(p)} for p in billing.PLANS.values()]
 
     billing_routes.register(app, db=db, settings=settings, current_user=current_user)
+    twofa.register(app, db=db, box=box, current_user=current_user, limiter=auth_limit)
     upload_routes.register(app, root=uploads, max_mb=settings.max_upload_mb, current_user=current_user)
 
     @app.middleware("http")

@@ -16,6 +16,7 @@ from .coach import ClaudeCoach
 from .stock import Pexels, Pixabay
 from .storyboard import ClaudeStoryboard
 from .profile_audit import ClaudeProfileAuditor
+from .moderation import ClaudeModerator
 from .review import ClaudeReviewer
 from .strategy import ClaudeStrategist
 from .instagram import Instagram
@@ -30,11 +31,11 @@ def main() -> None:
     if loaded := load_env_file():
         logging.info("Ключи из .env: %s", ", ".join(loaded))
     settings = Settings.from_env()
-    picker = director = coach = strategist = storyboarder = auditor = reviewer = None
+    picker = director = coach = strategist = storyboarder = auditor = reviewer = moderator = None
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         picker, director, coach = ClaudeHookPicker(), ClaudeDirector(), ClaudeCoach()
         strategist, storyboarder, auditor = ClaudeStrategist(), ClaudeStoryboard(), ClaudeProfileAuditor()
-        reviewer = ClaudeReviewer()
+        reviewer, moderator = ClaudeReviewer(), ClaudeModerator()
     else:
         logging.warning("ANTHROPIC_API_KEY не задан — без хука и подписи, режиссёр работает в базовом режиме")
     stock = None
@@ -66,7 +67,7 @@ def main() -> None:
                      platforms=platforms, director=director,
                      viral=YouTubeTrends(settings.youtube_api_key) if settings.youtube_api_key else None,
                      coach=coach, strategist=strategist, stock=stock, storyboarder=storyboarder, auditor=auditor,
-                     reviewer=reviewer)
+                     reviewer=reviewer, moderator=moderator)
     uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)),
                 proxy_headers=True,  # real client IP behind Caddy (rate limits, logs)
                 forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"),

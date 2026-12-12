@@ -78,7 +78,7 @@ def app(tmp_path, ig):
 @pytest.fixture
 def client(app):
     c = TestClient(app)
-    assert c.post("/api/signup", json={"email": "a@example.com", "password": "secret123"}).status_code == 200
+    assert c.post("/api/signup", json={"email": "a@example.com", "password": "secret123", "birth_date": "1990-01-01"}).status_code == 200
     return c
 
 
