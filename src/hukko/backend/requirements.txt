@@ -1,0 +1,8 @@
+# Hukko API (Django). The editing engine's own deps: ../../reelpilot/requirements.txt
+-r ../../reelpilot/requirements.txt
+django>=5.2,<6
+djangorestframework>=3.15
+djangorestframework-simplejwt>=5.3
+celery[redis]>=5.4
+psycopg[binary]>=3.2
+pytest-django>=4.9
