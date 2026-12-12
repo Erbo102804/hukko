@@ -27,6 +27,24 @@
         "cd src && PORT=8010 REELPILOT_DATA=\"$HOME/.hukko-preview\" PADDLE_PRICE_CREATOR=pri_01m891jxjrav949hhqbnk596cc PADDLE_PRICE_PRO=pri_01m891kczaps95ztycht4ctqjs PADDLE_PRICE_CREATOR_YEAR=pri_01m894yqpvkma0fde0r549rywv PADDLE_PRICE_PRO_YEAR=pri_01m894z1yfzvzty5gdtznppe7w reelpilot/.venv/bin/python -m reelpilot.web"
       ],
       "port": 8010
+    },
+    {
+      "name": "hukko-v2-api",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd src/hukko/backend && export REELPILOT_DATA=\"$HOME/.hukko-v2-dev\" CELERY_EAGER=1 DJANGO_DEBUG=1 FRONTEND_URL=http://localhost:3000 && ../../reelpilot/.venv/bin/python manage.py migrate -v0 && ../../reelpilot/.venv/bin/python manage.py runserver 127.0.0.1:8001"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "hukko-v2-web",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=\"$HOME/.nvm/versions/node/v20.19.0/bin:$PATH\" && cd src/hukko/frontend && exec node node_modules/next/dist/bin/next dev -p 3000"
+      ],
+      "port": 3000
     }
   ]
 }
