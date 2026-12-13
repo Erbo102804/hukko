@@ -45,6 +45,24 @@
         "export PATH=\"$HOME/.nvm/versions/node/v20.19.0/bin:$PATH\" && cd src/hukko/frontend && exec node node_modules/next/dist/bin/next dev -p 3000"
       ],
       "port": 3000
+    },
+    {
+      "name": "hukko-v2-prod-api",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "scripts/run_hukko_v2.sh",
+        "api"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "hukko-v2-prod-web",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "scripts/run_hukko_v2.sh",
+        "web"
+      ],
+      "port": 8000
     }
   ]
 }

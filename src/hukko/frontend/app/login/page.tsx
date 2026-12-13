@@ -95,8 +95,8 @@ function LoginForm() {
         </button>
         {tab === "signup" && (
           <p className="text-center text-xs text-muted">
-            Регистрируясь, вы принимаете <a className="underline" href="/legal/terms.html">условия</a> и{" "}
-            <a className="underline" href="/legal/privacy.html">политику конфиденциальности</a>.
+            Регистрируясь, вы принимаете <a className="underline" href="/terms">условия</a> и{" "}
+            <a className="underline" href="/privacy">политику конфиденциальности</a>.
           </p>
         )}
       </form>

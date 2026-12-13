@@ -191,7 +191,11 @@ class StylesView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response([{"id": key, "name": st.name, "tagline": st.tagline} for key, st in STYLES.items()])
+        from hukko_api.legacy import style_asset
+
+        out = [{"id": key, "name": st.name, "tagline": st.tagline,
+                "video": style_asset(key, "mp4"), "poster": style_asset(key, "webp")} for key, st in STYLES.items()]
+        return Response(sorted(out, key=lambda s: s["video"] is None))   # styles with a preview reel first
 
 
 class PlansView(APIView):

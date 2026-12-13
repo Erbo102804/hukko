@@ -6,3 +6,4 @@ djangorestframework-simplejwt>=5.3
 celery[redis]>=5.4
 psycopg[binary]>=3.2
 pytest-django>=4.9
+gunicorn>=23

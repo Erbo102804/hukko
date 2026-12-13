@@ -67,6 +67,8 @@ def _database(url: str | None) -> dict:
     }
 
 
+if os.environ.get("REQUIRE_POSTGRES") == "1" and not os.environ.get("DATABASE_URL"):
+    raise RuntimeError("DATABASE_URL не задан: python scripts/set_secret.py DATABASE_URL")
 DATABASES = {"default": _database(os.environ.get("DATABASE_URL"))}
 
 PASSWORD_HASHERS = [
@@ -78,7 +80,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["accounts.throttling.VisitorScopedThrottle"],
     "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "upload": "30/hour", "storyboard": "20/hour"},
     "EXCEPTION_HANDLER": "accounts.errors.handler",
 }
@@ -99,6 +101,6 @@ CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_EAGER", "0") == "1"
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
-MEDIA_ROOT = DATA_DIR / "media"       # uploads and finished reels (S3 later)
+MEDIA_ROOT = DATA_DIR / "uploads"     # same layout as the FastAPI site: <user>/<job>/…, <user>/incoming (S3 later)
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", 500))
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024

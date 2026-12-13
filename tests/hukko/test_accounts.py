@@ -110,3 +110,11 @@ def test_login_is_rate_limited(api, user):
 
 def test_health(api):
     assert api.get("/health").json() == {"ok": True}
+
+
+def test_rate_limit_is_per_visitor_behind_cloudflare(api, user):
+    bad = {"email": "a@b.co", "password": "wrong-pass"}
+    for _ in range(10):
+        api.post("/api/auth/login", bad, format="json", HTTP_CF_CONNECTING_IP="1.1.1.1")
+    assert api.post("/api/auth/login", bad, format="json", HTTP_CF_CONNECTING_IP="1.1.1.1").status_code == 429
+    assert api.post("/api/auth/login", bad, format="json", HTTP_CF_CONNECTING_IP="2.2.2.2").status_code == 401
